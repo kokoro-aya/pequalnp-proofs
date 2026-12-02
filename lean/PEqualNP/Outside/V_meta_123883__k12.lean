@@ -4467,6 +4467,7 @@ def rb26 : List ℕ := [31, 992, 1015808, 32505856, 2164802, 4329604, 8659208, 1
 def rb27 : List ℕ := [31, 31744, 1015808, 32505856, 2164802, 4329604, 8659208, 17318416]
 def rb28 : List ℕ := [992, 31744, 1015808, 32505856, 2164802, 4329604, 8659208, 17318416]
 def rb29 : List ℕ := [31, 992, 31744, 1015808, 32505856, 2164802, 4329604, 8659208, 17318416]
+def rb30 : List ℕ := [31, 992, 31744, 1015808, 1082401, 2164802, 4329604, 8659208, 17318416]
 def rb31 : List ℕ := [31, 992, 31744, 32505856, 1082401, 2164802, 4329604, 8659208, 17318416]
 def rb32 : List ℕ := [31, 992, 1015808, 32505856, 1082401, 2164802, 4329604, 8659208, 17318416]
 def rb33 : List ℕ := [31, 31744, 1015808, 32505856, 1082401, 2164802, 4329604, 8659208, 17318416]
@@ -5153,947 +5154,38 @@ set_option maxHeartbeats 0 in
 lemma metadata101 : checkNode 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9659249249249249249249248e38e38e38e38e38e28a28a28a1861 11 [(1048575,10), (33553439,10), (16236015,10), (507375,9), (32538623,9), (33522687,9), (33554400,9), (31389629,9), (32472030,9), (15744495,8), (31488990,8), (16220655,8), (31359933,8), (16235535,8), (16236000,8), (31389600,8), (32472000,8), (1048544,8), (14071213,8), (15153614,8), (15855,7), (492015,7), (506895,7), (912411,7), (507360,7), (913248,7), (980896,7), (1014720,7), (439725,7), (473550,7), (14694862,7), (14057901,7), (14071200,7), (15153600,7), (14798,6), (426413,6)] iw101 = true := by decide +kernel
 def root101_5 : List St := (states101.drop 5).take 1
 def kids101_5 := (root101_5).flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
-def root101_30 : List St := (states101.drop 30).take 1
-def kids101_30 := (root101_30).flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
 def root101_34 : List St := (states101.drop 34).take 1
 def kids101_34 := (root101_34).flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
 def root101_35 : List St := (states101.drop 35).take 1
 def kids101_35 := (root101_35).flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
 abbrev smallSearch101 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10 s.ls s.pz s.ws
-def selected101_5_26 := ((kids101_5.drop 26).take 2)
-def grand101_5_26 := selected101_5_26.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_26 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_26 : grand101_5_26.all grandSearch101_5_26 = true := by
-  apply all_first grand101_5_26 grandSearch101_5_26 4 (by decide +kernel)
-  iterate 6 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_26 : ((kids101_5.drop 26).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_26 (by decide +kernel) grandAll101_5_26
-def selected101_5_28 := ((kids101_5.drop 28).take 2)
-def grand101_5_28 := selected101_5_28.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_28 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_28 : grand101_5_28.all grandSearch101_5_28 = true := by
-  apply all_first grand101_5_28 grandSearch101_5_28 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_28 : ((kids101_5.drop 28).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_28 (by decide +kernel) grandAll101_5_28
-def selected101_5_30 := ((kids101_5.drop 30).take 2)
-def grand101_5_30 := selected101_5_30.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_30 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_30 : grand101_5_30.all grandSearch101_5_30 = true := by
-  apply all_first grand101_5_30 grandSearch101_5_30 4 (by decide +kernel)
-  iterate 15 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_30 : ((kids101_5.drop 30).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_30 (by decide +kernel) grandAll101_5_30
-def selected101_5_32 := ((kids101_5.drop 32).take 2)
-def grand101_5_32 := selected101_5_32.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_32 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_32 : grand101_5_32.all grandSearch101_5_32 = true := by
-  apply all_first grand101_5_32 grandSearch101_5_32 4 (by decide +kernel)
-  iterate 15 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_32 : ((kids101_5.drop 32).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_32 (by decide +kernel) grandAll101_5_32
-def selected101_5_34 := ((kids101_5.drop 34).take 2)
-def grand101_5_34 := selected101_5_34.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_34 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_34 : grand101_5_34.all grandSearch101_5_34 = true := by
-  apply all_first grand101_5_34 grandSearch101_5_34 4 (by decide +kernel)
-  iterate 18 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_34 : ((kids101_5.drop 34).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_34 (by decide +kernel) grandAll101_5_34
-def selected101_5_36 := ((kids101_5.drop 36).take 2)
-def grand101_5_36 := selected101_5_36.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_36 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_36 : grand101_5_36.all grandSearch101_5_36 = true := by
-  apply all_first grand101_5_36 grandSearch101_5_36 4 (by decide +kernel)
-  iterate 10 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_36 : ((kids101_5.drop 36).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_36 (by decide +kernel) grandAll101_5_36
-def selected101_5_38 := ((kids101_5.drop 38).take 2)
-def grand101_5_38 := selected101_5_38.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_38 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_38 : grand101_5_38.all grandSearch101_5_38 = true := by
-  apply all_first grand101_5_38 grandSearch101_5_38 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_38 : ((kids101_5.drop 38).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_38 (by decide +kernel) grandAll101_5_38
-def selected101_5_40 := ((kids101_5.drop 40).take 2)
-def grand101_5_40 := selected101_5_40.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_40 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_40 : grand101_5_40.all grandSearch101_5_40 = true := by
-  apply all_first grand101_5_40 grandSearch101_5_40 4 (by decide +kernel)
-  iterate 4 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_40 : ((kids101_5.drop 40).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_40 (by decide +kernel) grandAll101_5_40
-def selected101_5_42 := ((kids101_5.drop 42).take 2)
-def grand101_5_42 := selected101_5_42.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_42 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_42 : grand101_5_42.all grandSearch101_5_42 = true := by
-  apply all_first grand101_5_42 grandSearch101_5_42 4 (by decide +kernel)
-  iterate 21 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_42 : ((kids101_5.drop 42).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_42 (by decide +kernel) grandAll101_5_42
-def selected101_5_44 := ((kids101_5.drop 44).take 2)
-def grand101_5_44 := selected101_5_44.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_44 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_44 : grand101_5_44.all grandSearch101_5_44 = true := by
-  apply all_first grand101_5_44 grandSearch101_5_44 4 (by decide +kernel)
-  iterate 13 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_44 : ((kids101_5.drop 44).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_44 (by decide +kernel) grandAll101_5_44
-def selected101_5_46 := ((kids101_5.drop 46).take 2)
-def grand101_5_46 := selected101_5_46.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_46 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_46 : grand101_5_46.all grandSearch101_5_46 = true := by
-  apply all_first grand101_5_46 grandSearch101_5_46 4 (by decide +kernel)
-  iterate 14 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_46 : ((kids101_5.drop 46).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_46 (by decide +kernel) grandAll101_5_46
-def selected101_5_48 := ((kids101_5.drop 48).take 2)
-def grand101_5_48 := selected101_5_48.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_48 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_48 : grand101_5_48.all grandSearch101_5_48 = true := by
-  apply all_first grand101_5_48 grandSearch101_5_48 4 (by decide +kernel)
-  iterate 14 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_48 : ((kids101_5.drop 48).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_48 (by decide +kernel) grandAll101_5_48
-def selected101_5_50 := ((kids101_5.drop 50).take 2)
-def grand101_5_50 := selected101_5_50.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_50 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_50 : grand101_5_50.all grandSearch101_5_50 = true := by
-  apply all_first grand101_5_50 grandSearch101_5_50 4 (by decide +kernel)
-  iterate 6 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_50 : ((kids101_5.drop 50).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_50 (by decide +kernel) grandAll101_5_50
-def selected101_5_52 := ((kids101_5.drop 52).take 2)
-def grand101_5_52 := selected101_5_52.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_52 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_52 : grand101_5_52.all grandSearch101_5_52 = true := by
-  apply all_first grand101_5_52 grandSearch101_5_52 4 (by decide +kernel)
-  iterate 7 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_52 : ((kids101_5.drop 52).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_52 (by decide +kernel) grandAll101_5_52
-def selected101_5_54 := ((kids101_5.drop 54).take 2)
-def grand101_5_54 := selected101_5_54.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_54 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_54 : grand101_5_54.all grandSearch101_5_54 = true := by
-  apply all_first grand101_5_54 grandSearch101_5_54 4 (by decide +kernel)
-  apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_54 : ((kids101_5.drop 54).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_54 (by decide +kernel) grandAll101_5_54
-def selected101_5_56 := ((kids101_5.drop 56).take 2)
-def grand101_5_56 := selected101_5_56.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_56 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_56 : grand101_5_56.all grandSearch101_5_56 = true := by
-  apply all_first grand101_5_56 grandSearch101_5_56 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_56 : ((kids101_5.drop 56).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_56 (by decide +kernel) grandAll101_5_56
-def selected101_5_58 := ((kids101_5.drop 58).take 2)
-def grand101_5_58 := selected101_5_58.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_58 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_58 : grand101_5_58.all grandSearch101_5_58 = true := by
-  apply all_first grand101_5_58 grandSearch101_5_58 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_58 : ((kids101_5.drop 58).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_58 (by decide +kernel) grandAll101_5_58
-def selected101_5_60 := ((kids101_5.drop 60).take 2)
-def grand101_5_60 := selected101_5_60.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_60 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_60 : grand101_5_60.all grandSearch101_5_60 = true := by
-  apply all_first grand101_5_60 grandSearch101_5_60 4 (by decide +kernel)
-  iterate 13 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_60 : ((kids101_5.drop 60).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_60 (by decide +kernel) grandAll101_5_60
-def selected101_5_62 := ((kids101_5.drop 62).take 2)
-def grand101_5_62 := selected101_5_62.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_62 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_62 : grand101_5_62.all grandSearch101_5_62 = true := by
-  apply all_first grand101_5_62 grandSearch101_5_62 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_62 : ((kids101_5.drop 62).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_62 (by decide +kernel) grandAll101_5_62
-def selected101_5_64 := ((kids101_5.drop 64).take 2)
-def grand101_5_64 := selected101_5_64.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_64 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_64 : grand101_5_64.all grandSearch101_5_64 = true := by
-  apply all_first grand101_5_64 grandSearch101_5_64 4 (by decide +kernel)
-  apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_64 : ((kids101_5.drop 64).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_64 (by decide +kernel) grandAll101_5_64
-def selected101_5_66 := ((kids101_5.drop 66).take 2)
-def grand101_5_66 := selected101_5_66.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_66 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_66 : grand101_5_66.all grandSearch101_5_66 = true := by
-  apply all_first grand101_5_66 grandSearch101_5_66 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_66 : ((kids101_5.drop 66).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_66 (by decide +kernel) grandAll101_5_66
-def selected101_5_68 := ((kids101_5.drop 68).take 2)
-def grand101_5_68 := selected101_5_68.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_68 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_68 : grand101_5_68.all grandSearch101_5_68 = true := by
-  apply all_first grand101_5_68 grandSearch101_5_68 4 (by decide +kernel)
-  iterate 8 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_68 : ((kids101_5.drop 68).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_68 (by decide +kernel) grandAll101_5_68
-def selected101_5_70 := ((kids101_5.drop 70).take 2)
-def grand101_5_70 := selected101_5_70.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_70 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_70 : grand101_5_70.all grandSearch101_5_70 = true := by
-  apply all_first grand101_5_70 grandSearch101_5_70 4 (by decide +kernel)
-  apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_70 : ((kids101_5.drop 70).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_70 (by decide +kernel) grandAll101_5_70
-def selected101_5_72 := ((kids101_5.drop 72).take 2)
-def grand101_5_72 := selected101_5_72.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_72 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_72 : grand101_5_72.all grandSearch101_5_72 = true := by
-  apply all_first grand101_5_72 grandSearch101_5_72 4 (by decide +kernel)
-  iterate 2 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_72 : ((kids101_5.drop 72).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_72 (by decide +kernel) grandAll101_5_72
-def selected101_5_74 := ((kids101_5.drop 74).take 2)
-def grand101_5_74 := selected101_5_74.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_74 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_74 : grand101_5_74.all grandSearch101_5_74 = true := by
-  apply all_first grand101_5_74 grandSearch101_5_74 4 (by decide +kernel)
-  iterate 2 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_74 : ((kids101_5.drop 74).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_74 (by decide +kernel) grandAll101_5_74
-def selected101_5_76 := ((kids101_5.drop 76).take 2)
-def grand101_5_76 := selected101_5_76.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_76 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_76 : grand101_5_76.all grandSearch101_5_76 = true := by
-  apply all_first grand101_5_76 grandSearch101_5_76 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_76 : ((kids101_5.drop 76).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_76 (by decide +kernel) grandAll101_5_76
-def selected101_5_78 := ((kids101_5.drop 78).take 2)
-def grand101_5_78 := selected101_5_78.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_78 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_78 : grand101_5_78.all grandSearch101_5_78 = true := by
-  apply all_first grand101_5_78 grandSearch101_5_78 4 (by decide +kernel)
-  apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_78 : ((kids101_5.drop 78).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_78 (by decide +kernel) grandAll101_5_78
-def selected101_5_80 := ((kids101_5.drop 80).take 2)
-def grand101_5_80 := selected101_5_80.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_80 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_80 : grand101_5_80.all grandSearch101_5_80 = true := by
-  apply all_first grand101_5_80 grandSearch101_5_80 4 (by decide +kernel)
-  iterate 2 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_80 : ((kids101_5.drop 80).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_80 (by decide +kernel) grandAll101_5_80
-def selected101_5_82 := (kids101_5.drop 82)
-def grand101_5_82 := selected101_5_82.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_5_82 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_5_82 : grand101_5_82.all grandSearch101_5_82 = true := by
-  apply all_first grand101_5_82 grandSearch101_5_82 4 (by decide +kernel)
-  iterate 6 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_5_82 : (kids101_5.drop 82).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_5_82 (by decide +kernel) grandAll101_5_82
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma children101_5 : kids101_5.all smallSearch101 = true := by
-  apply all_first kids101_5 smallSearch101 2 (by decide +kernel)
-  iterate 12 apply nextChunk 2 (by decide +kernel)
-  apply all_next kids101_5 smallSearch101 26 2 shard101_5_26
-  apply all_next kids101_5 smallSearch101 28 2 shard101_5_28
-  apply all_next kids101_5 smallSearch101 30 2 shard101_5_30
-  apply all_next kids101_5 smallSearch101 32 2 shard101_5_32
-  apply all_next kids101_5 smallSearch101 34 2 shard101_5_34
-  apply all_next kids101_5 smallSearch101 36 2 shard101_5_36
-  apply all_next kids101_5 smallSearch101 38 2 shard101_5_38
-  apply all_next kids101_5 smallSearch101 40 2 shard101_5_40
-  apply all_next kids101_5 smallSearch101 42 2 shard101_5_42
-  apply all_next kids101_5 smallSearch101 44 2 shard101_5_44
-  apply all_next kids101_5 smallSearch101 46 2 shard101_5_46
-  apply all_next kids101_5 smallSearch101 48 2 shard101_5_48
-  apply all_next kids101_5 smallSearch101 50 2 shard101_5_50
-  apply all_next kids101_5 smallSearch101 52 2 shard101_5_52
-  apply all_next kids101_5 smallSearch101 54 2 shard101_5_54
-  apply all_next kids101_5 smallSearch101 56 2 shard101_5_56
-  apply all_next kids101_5 smallSearch101 58 2 shard101_5_58
-  apply all_next kids101_5 smallSearch101 60 2 shard101_5_60
-  apply all_next kids101_5 smallSearch101 62 2 shard101_5_62
-  apply all_next kids101_5 smallSearch101 64 2 shard101_5_64
-  apply all_next kids101_5 smallSearch101 66 2 shard101_5_66
-  apply all_next kids101_5 smallSearch101 68 2 shard101_5_68
-  apply all_next kids101_5 smallSearch101 70 2 shard101_5_70
-  apply all_next kids101_5 smallSearch101 72 2 shard101_5_72
-  apply all_next kids101_5 smallSearch101 74 2 shard101_5_74
-  apply all_next kids101_5 smallSearch101 76 2 shard101_5_76
-  apply all_next kids101_5 smallSearch101 78 2 shard101_5_78
-  apply all_next kids101_5 smallSearch101 80 2 shard101_5_80
-  exact shard101_5_82
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part101_5 : (root101_5).all search101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_5) (by decide +kernel) children101_5
-
-def selected101_30_18 := ((kids101_30.drop 18).take 2)
-def grand101_30_18 := selected101_30_18.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_18 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_18 : grand101_30_18.all grandSearch101_30_18 = true := by
-  apply all_first grand101_30_18 grandSearch101_30_18 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
+  apply all_first kids101_5 smallSearch101 1 (by decide +kernel)
+  iterate 82 apply nextChunk 1 (by decide +kernel)
   exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_18 : ((kids101_30.drop 18).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_18 (by decide +kernel) grandAll101_30_18
-def selected101_30_20 := ((kids101_30.drop 20).take 2)
-def grand101_30_20 := selected101_30_20.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_20 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma grandAll101_30_20 : grand101_30_20.all grandSearch101_30_20 = true := by
-  apply all_first grand101_30_20 grandSearch101_30_20 4 (by decide +kernel)
-  iterate 19 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_20 : ((kids101_30.drop 20).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_20 (by decide +kernel) grandAll101_30_20
-def selected101_30_22 := ((kids101_30.drop 22).take 2)
-def grand101_30_22 := selected101_30_22.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_22 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_22 : grand101_30_22.all grandSearch101_30_22 = true := by
-  apply all_first grand101_30_22 grandSearch101_30_22 4 (by decide +kernel)
-  iterate 25 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_22 : ((kids101_30.drop 22).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_22 (by decide +kernel) grandAll101_30_22
-def selected101_30_24 := ((kids101_30.drop 24).take 2)
-def grand101_30_24 := selected101_30_24.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_24 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_24 : grand101_30_24.all grandSearch101_30_24 = true := by
-  apply all_first grand101_30_24 grandSearch101_30_24 4 (by decide +kernel)
-  iterate 21 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_24 : ((kids101_30.drop 24).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_24 (by decide +kernel) grandAll101_30_24
-def selected101_30_26 := ((kids101_30.drop 26).take 2)
-def grand101_30_26 := selected101_30_26.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_26 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_26 : grand101_30_26.all grandSearch101_30_26 = true := by
-  apply all_first grand101_30_26 grandSearch101_30_26 4 (by decide +kernel)
-  iterate 17 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_26 : ((kids101_30.drop 26).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_26 (by decide +kernel) grandAll101_30_26
-def selected101_30_28 := ((kids101_30.drop 28).take 2)
-def grand101_30_28 := selected101_30_28.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_28 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_28 : grand101_30_28.all grandSearch101_30_28 = true := by
-  apply all_first grand101_30_28 grandSearch101_30_28 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_28 : ((kids101_30.drop 28).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_28 (by decide +kernel) grandAll101_30_28
-def selected101_30_30 := ((kids101_30.drop 30).take 2)
-def grand101_30_30 := selected101_30_30.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_30 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_30 : grand101_30_30.all grandSearch101_30_30 = true := by
-  apply all_first grand101_30_30 grandSearch101_30_30 4 (by decide +kernel)
-  iterate 18 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_30 : ((kids101_30.drop 30).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_30 (by decide +kernel) grandAll101_30_30
-def selected101_30_32 := ((kids101_30.drop 32).take 2)
-def grand101_30_32 := selected101_30_32.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_32 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_32 : grand101_30_32.all grandSearch101_30_32 = true := by
-  apply all_first grand101_30_32 grandSearch101_30_32 4 (by decide +kernel)
-  iterate 14 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_32 : ((kids101_30.drop 32).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_32 (by decide +kernel) grandAll101_30_32
-def selected101_30_34 := ((kids101_30.drop 34).take 2)
-def grand101_30_34 := selected101_30_34.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_34 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_34 : grand101_30_34.all grandSearch101_30_34 = true := by
-  apply all_first grand101_30_34 grandSearch101_30_34 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_34 : ((kids101_30.drop 34).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_34 (by decide +kernel) grandAll101_30_34
-def selected101_30_36 := ((kids101_30.drop 36).take 2)
-def grand101_30_36 := selected101_30_36.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_36 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_36 : grand101_30_36.all grandSearch101_30_36 = true := by
-  apply all_first grand101_30_36 grandSearch101_30_36 4 (by decide +kernel)
-  iterate 7 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_36 : ((kids101_30.drop 36).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_36 (by decide +kernel) grandAll101_30_36
-def selected101_30_38 := ((kids101_30.drop 38).take 2)
-def grand101_30_38 := selected101_30_38.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_38 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_38 : grand101_30_38.all grandSearch101_30_38 = true := by
-  apply all_first grand101_30_38 grandSearch101_30_38 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_38 : ((kids101_30.drop 38).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_38 (by decide +kernel) grandAll101_30_38
-def selected101_30_40 := ((kids101_30.drop 40).take 2)
-def grand101_30_40 := selected101_30_40.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_40 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_40 : grand101_30_40.all grandSearch101_30_40 = true := by
-  apply all_first grand101_30_40 grandSearch101_30_40 4 (by decide +kernel)
-  iterate 9 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_40 : ((kids101_30.drop 40).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_40 (by decide +kernel) grandAll101_30_40
-def selected101_30_42 := ((kids101_30.drop 42).take 2)
-def grand101_30_42 := selected101_30_42.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_42 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_42 : grand101_30_42.all grandSearch101_30_42 = true := by
-  apply all_first grand101_30_42 grandSearch101_30_42 4 (by decide +kernel)
-  iterate 7 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_42 : ((kids101_30.drop 42).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_42 (by decide +kernel) grandAll101_30_42
-def selected101_30_44 := ((kids101_30.drop 44).take 2)
-def grand101_30_44 := selected101_30_44.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_44 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_44 : grand101_30_44.all grandSearch101_30_44 = true := by
-  apply all_first grand101_30_44 grandSearch101_30_44 4 (by decide +kernel)
-  iterate 20 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_44 : ((kids101_30.drop 44).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_44 (by decide +kernel) grandAll101_30_44
-def selected101_30_46 := ((kids101_30.drop 46).take 2)
-def grand101_30_46 := selected101_30_46.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_46 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_46 : grand101_30_46.all grandSearch101_30_46 = true := by
-  apply all_first grand101_30_46 grandSearch101_30_46 4 (by decide +kernel)
-  iterate 12 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_46 : ((kids101_30.drop 46).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_46 (by decide +kernel) grandAll101_30_46
-def selected101_30_48 := ((kids101_30.drop 48).take 2)
-def grand101_30_48 := selected101_30_48.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_48 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_48 : grand101_30_48.all grandSearch101_30_48 = true := by
-  apply all_first grand101_30_48 grandSearch101_30_48 4 (by decide +kernel)
-  iterate 7 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_48 : ((kids101_30.drop 48).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_48 (by decide +kernel) grandAll101_30_48
-def selected101_30_50 := ((kids101_30.drop 50).take 2)
-def grand101_30_50 := selected101_30_50.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_50 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_50 : grand101_30_50.all grandSearch101_30_50 = true := by
-  apply all_first grand101_30_50 grandSearch101_30_50 4 (by decide +kernel)
-  iterate 8 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_50 : ((kids101_30.drop 50).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_50 (by decide +kernel) grandAll101_30_50
-def selected101_30_52 := ((kids101_30.drop 52).take 2)
-def grand101_30_52 := selected101_30_52.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_52 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_52 : grand101_30_52.all grandSearch101_30_52 = true := by
-  apply all_first grand101_30_52 grandSearch101_30_52 4 (by decide +kernel)
-  iterate 10 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_52 : ((kids101_30.drop 52).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_52 (by decide +kernel) grandAll101_30_52
-def selected101_30_54 := ((kids101_30.drop 54).take 2)
-def grand101_30_54 := selected101_30_54.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_54 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_54 : grand101_30_54.all grandSearch101_30_54 = true := by
-  apply all_first grand101_30_54 grandSearch101_30_54 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_54 : ((kids101_30.drop 54).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_54 (by decide +kernel) grandAll101_30_54
-def selected101_30_56 := ((kids101_30.drop 56).take 2)
-def grand101_30_56 := selected101_30_56.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_56 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_56 : grand101_30_56.all grandSearch101_30_56 = true := by
-  apply all_first grand101_30_56 grandSearch101_30_56 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_56 : ((kids101_30.drop 56).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_56 (by decide +kernel) grandAll101_30_56
-def selected101_30_58 := ((kids101_30.drop 58).take 2)
-def grand101_30_58 := selected101_30_58.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_58 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_58 : grand101_30_58.all grandSearch101_30_58 = true := by
-  apply all_first grand101_30_58 grandSearch101_30_58 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_58 : ((kids101_30.drop 58).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_58 (by decide +kernel) grandAll101_30_58
-def selected101_30_60 := ((kids101_30.drop 60).take 2)
-def grand101_30_60 := selected101_30_60.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_60 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_60 : grand101_30_60.all grandSearch101_30_60 = true := by
-  apply all_first grand101_30_60 grandSearch101_30_60 4 (by decide +kernel)
-  iterate 14 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_60 : ((kids101_30.drop 60).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_60 (by decide +kernel) grandAll101_30_60
-def selected101_30_62 := ((kids101_30.drop 62).take 2)
-def grand101_30_62 := selected101_30_62.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_62 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_62 : grand101_30_62.all grandSearch101_30_62 = true := by
-  apply all_first grand101_30_62 grandSearch101_30_62 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_62 : ((kids101_30.drop 62).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_62 (by decide +kernel) grandAll101_30_62
-def selected101_30_64 := ((kids101_30.drop 64).take 2)
-def grand101_30_64 := selected101_30_64.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_64 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_64 : grand101_30_64.all grandSearch101_30_64 = true := by
-  apply all_first grand101_30_64 grandSearch101_30_64 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_64 : ((kids101_30.drop 64).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_64 (by decide +kernel) grandAll101_30_64
-def selected101_30_66 := ((kids101_30.drop 66).take 2)
-def grand101_30_66 := selected101_30_66.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_66 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_66 : grand101_30_66.all grandSearch101_30_66 = true := by
-  apply all_first grand101_30_66 grandSearch101_30_66 4 (by decide +kernel)
-  iterate 7 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_66 : ((kids101_30.drop 66).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_66 (by decide +kernel) grandAll101_30_66
-def selected101_30_68 := ((kids101_30.drop 68).take 2)
-def grand101_30_68 := selected101_30_68.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_68 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_68 : grand101_30_68.all grandSearch101_30_68 = true := by
-  apply all_first grand101_30_68 grandSearch101_30_68 4 (by decide +kernel)
-  iterate 10 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_68 : ((kids101_30.drop 68).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_68 (by decide +kernel) grandAll101_30_68
-def selected101_30_70 := ((kids101_30.drop 70).take 2)
-def grand101_30_70 := selected101_30_70.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_70 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_70 : grand101_30_70.all grandSearch101_30_70 = true := by
-  apply all_first grand101_30_70 grandSearch101_30_70 4 (by decide +kernel)
-  iterate 2 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_70 : ((kids101_30.drop 70).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_70 (by decide +kernel) grandAll101_30_70
-def selected101_30_72 := ((kids101_30.drop 72).take 2)
-def grand101_30_72 := selected101_30_72.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_72 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_72 : grand101_30_72.all grandSearch101_30_72 = true := by
-  apply all_first grand101_30_72 grandSearch101_30_72 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_72 : ((kids101_30.drop 72).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_72 (by decide +kernel) grandAll101_30_72
-def selected101_30_74 := ((kids101_30.drop 74).take 2)
-def grand101_30_74 := selected101_30_74.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_74 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_74 : grand101_30_74.all grandSearch101_30_74 = true := by
-  apply all_first grand101_30_74 grandSearch101_30_74 4 (by decide +kernel)
-  iterate 2 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_74 : ((kids101_30.drop 74).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_74 (by decide +kernel) grandAll101_30_74
-def selected101_30_76 := ((kids101_30.drop 76).take 2)
-def grand101_30_76 := selected101_30_76.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_76 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_76 : grand101_30_76.all grandSearch101_30_76 = true := by
-  apply all_first grand101_30_76 grandSearch101_30_76 4 (by decide +kernel)
-  iterate 5 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_76 : ((kids101_30.drop 76).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_76 (by decide +kernel) grandAll101_30_76
-def selected101_30_78 := ((kids101_30.drop 78).take 2)
-def grand101_30_78 := selected101_30_78.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_78 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_78 : grand101_30_78.all grandSearch101_30_78 = true := by
-  apply all_first grand101_30_78 grandSearch101_30_78 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_78 : ((kids101_30.drop 78).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_78 (by decide +kernel) grandAll101_30_78
-def selected101_30_80 := ((kids101_30.drop 80).take 2)
-def grand101_30_80 := selected101_30_80.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_80 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_80 : grand101_30_80.all grandSearch101_30_80 = true := by
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_80 : ((kids101_30.drop 80).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_80 (by decide +kernel) grandAll101_30_80
-def selected101_30_82 := ((kids101_30.drop 82).take 2)
-def grand101_30_82 := selected101_30_82.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_82 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_82 : grand101_30_82.all grandSearch101_30_82 = true := by
-  apply all_first grand101_30_82 grandSearch101_30_82 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_82 : ((kids101_30.drop 82).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_82 (by decide +kernel) grandAll101_30_82
-def selected101_30_84 := ((kids101_30.drop 84).take 2)
-def grand101_30_84 := selected101_30_84.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_84 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_84 : grand101_30_84.all grandSearch101_30_84 = true := by
-  apply all_first grand101_30_84 grandSearch101_30_84 4 (by decide +kernel)
-  apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_84 : ((kids101_30.drop 84).take 2).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_84 (by decide +kernel) grandAll101_30_84
-def selected101_30_86 := (kids101_30.drop 86)
-def grand101_30_86 := selected101_30_86.flatMap (kidsL 33554431 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev grandSearch101_30_86 (s : St) := !noptF 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma grandAll101_30_86 : grand101_30_86.all grandSearch101_30_86 = true := by
-  apply all_first grand101_30_86 grandSearch101_30_86 4 (by decide +kernel)
-  iterate 3 apply nextChunk 4 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 150000 in
-set_option maxHeartbeats 0 in
-lemma shard101_30_86 : (kids101_30.drop 86).all smallSearch101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 selected101_30_86 (by decide +kernel) grandAll101_30_86
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children101_30 : kids101_30.all smallSearch101 = true := by
-  apply all_first kids101_30 smallSearch101 2 (by decide +kernel)
-  iterate 8 apply nextChunk 2 (by decide +kernel)
-  apply all_next kids101_30 smallSearch101 18 2 shard101_30_18
-  apply all_next kids101_30 smallSearch101 20 2 shard101_30_20
-  apply all_next kids101_30 smallSearch101 22 2 shard101_30_22
-  apply all_next kids101_30 smallSearch101 24 2 shard101_30_24
-  apply all_next kids101_30 smallSearch101 26 2 shard101_30_26
-  apply all_next kids101_30 smallSearch101 28 2 shard101_30_28
-  apply all_next kids101_30 smallSearch101 30 2 shard101_30_30
-  apply all_next kids101_30 smallSearch101 32 2 shard101_30_32
-  apply all_next kids101_30 smallSearch101 34 2 shard101_30_34
-  apply all_next kids101_30 smallSearch101 36 2 shard101_30_36
-  apply all_next kids101_30 smallSearch101 38 2 shard101_30_38
-  apply all_next kids101_30 smallSearch101 40 2 shard101_30_40
-  apply all_next kids101_30 smallSearch101 42 2 shard101_30_42
-  apply all_next kids101_30 smallSearch101 44 2 shard101_30_44
-  apply all_next kids101_30 smallSearch101 46 2 shard101_30_46
-  apply all_next kids101_30 smallSearch101 48 2 shard101_30_48
-  apply all_next kids101_30 smallSearch101 50 2 shard101_30_50
-  apply all_next kids101_30 smallSearch101 52 2 shard101_30_52
-  apply all_next kids101_30 smallSearch101 54 2 shard101_30_54
-  apply all_next kids101_30 smallSearch101 56 2 shard101_30_56
-  apply all_next kids101_30 smallSearch101 58 2 shard101_30_58
-  apply all_next kids101_30 smallSearch101 60 2 shard101_30_60
-  apply all_next kids101_30 smallSearch101 62 2 shard101_30_62
-  apply all_next kids101_30 smallSearch101 64 2 shard101_30_64
-  apply all_next kids101_30 smallSearch101 66 2 shard101_30_66
-  apply all_next kids101_30 smallSearch101 68 2 shard101_30_68
-  apply all_next kids101_30 smallSearch101 70 2 shard101_30_70
-  apply all_next kids101_30 smallSearch101 72 2 shard101_30_72
-  apply all_next kids101_30 smallSearch101 74 2 shard101_30_74
-  apply all_next kids101_30 smallSearch101 76 2 shard101_30_76
-  apply all_next kids101_30 smallSearch101 78 2 shard101_30_78
-  apply all_next kids101_30 smallSearch101 80 2 shard101_30_80
-  apply all_next kids101_30 smallSearch101 82 2 shard101_30_82
-  apply all_next kids101_30 smallSearch101 84 2 shard101_30_84
-  exact shard101_30_86
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part101_30 : (root101_30).all search101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_30) (by decide +kernel) children101_30
-
+lemma part101_5 : (root101_5).all search101 = true := expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_5) (by decide +kernel) children101_5
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma children101_34 : kids101_34.all smallSearch101 = true := by
-  apply all_first kids101_34 smallSearch101 2 (by decide +kernel)
-  iterate 29 apply nextChunk 2 (by decide +kernel)
+  apply all_first kids101_34 smallSearch101 1 (by decide +kernel)
+  iterate 59 apply nextChunk 1 (by decide +kernel)
   exact (by decide +kernel)
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma part101_34 : (root101_34).all search101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_34) (by decide +kernel) children101_34
-
+lemma part101_34 : (root101_34).all search101 = true := expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_34) (by decide +kernel) children101_34
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma children101_35 : kids101_35.all smallSearch101 = true := by
-  apply all_first kids101_35 smallSearch101 2 (by decide +kernel)
-  iterate 52 apply nextChunk 2 (by decide +kernel)
+  apply all_first kids101_35 smallSearch101 1 (by decide +kernel)
+  iterate 106 apply nextChunk 1 (by decide +kernel)
   exact (by decide +kernel)
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma part101_35 : (root101_35).all search101 = true :=
-  expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_35) (by decide +kernel) children101_35
-
+lemma part101_35 : (root101_35).all search101 = true := expand_refute 33554431 16065763 17488668 0xfffffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root101_35) (by decide +kernel) children101_35
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma hb0 : rawRefute rb0 24894464 6 := inferred_bank [(20564992,5)] [] (ball_cons (from_global lower59) ball_nil)
@@ -7481,9 +6573,62 @@ lemma hb411 : rawRefute rb29 507375 9 := by
     apply all_next (bankStates hd411) (bankSearch hd411) 2 1 (by decide +kernel)
     apply all_next (bankStates hd411) (bankSearch hd411) 3 1 (by decide +kernel)
     exact (by decide +kernel)
+def hw412 : List W := [
+  ⟨0xd, 0x3f, 0x30c30c30c30c3, 0x3c, 0x30c30c30c30fc, 0x1000, 0x0, 0x1000⟩,
+  ⟨0x1a0, 0x3ffc0, 0x4104104104104, 0x3bec0, 0x410410413bec4, 0x40, 0x0, 0x40⟩,
+  ⟨0x3400, 0x3ffc0000, 0x8208208208208, 0x37dc0000, 0x8208237dc8208, 0x1, 0x0, 0x1⟩,
+  ⟨0x68000, 0xfc0000000, 0x30c30c30c30c30, 0x3c0000000, 0x30c303f0c30c30, 0x0, 0x0, 0x0⟩,
+  ⟨0x108421, 0x3f000fc0fff, 0x10410410410410, 0x2f000bc0bef, 0x1042f410bd0bef, 0x0, 0x0, 0x0⟩,
+  ⟨0x421084, 0xfc000003f000, 0x29a69a69a69a69, 0x580000016000, 0x295a9a69a56a69, 0x0, 0x0, 0x0⟩,
+  ⟨0x842108, 0x3f000fff000000, 0x6186186186186, 0x39000e79000000, 0x39186e79186186, 0x0, 0x0, 0x0⟩]
 set_option maxRecDepth 180000 in
-lemma hb412 : rawRefute rb31 459214 5 := empty_bank
+set_option maxHeartbeats 0 in
+lemma hb412 : rawRefute rb30 14071213 8 := inferred_bank [(14057901,7), (14070797,7), (14071200,7)] hw412 (ball_cons (from_global lower69) (ball_cons (from_bank hb11) (ball_cons (from_global lower71) ball_nil)))
 def hw413 : List W := [
+  ⟨0xe, 0x3f, 0x30c30c30c30c3, 0x3c, 0x30c30c30c30fc, 0x1000, 0x0, 0x1000⟩,
+  ⟨0x1c0, 0x3ffc0, 0x4104104104104, 0x3bec0, 0x410410413bec4, 0x40, 0x0, 0x40⟩,
+  ⟨0x3800, 0xfc0000, 0x18618618618618, 0x9c0000, 0x186186189d8618, 0x0, 0x0, 0x0⟩,
+  ⟨0x70000, 0xfff000000, 0x20820820820820, 0x7df000000, 0x208207df820820, 0x1, 0x0, 0x1⟩,
+  ⟨0x210842, 0x3f03f000fff, 0x8208208208208, 0x37037000df7, 0x8237237208df7, 0x0, 0x0, 0x0⟩,
+  ⟨0x421084, 0xfc000003f000, 0x31c71c71c71c71, 0x38000000e000, 0x313b1c71c4ec71, 0x0, 0x0, 0x0⟩,
+  ⟨0x842108, 0x3f000fc0fc0000, 0x6186186186186, 0x39000e40e40000, 0x39186e46e46186, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb413 : rawRefute rb30 15153614 8 := inferred_bank [(14694862,7), (15153166,7), (15153600,7)] hw413 (ball_cons (from_global lower67) (ball_cons (from_bank hb13) (ball_cons (from_global lower72) ball_nil)))
+set_option maxRecDepth 180000 in
+lemma hb414 : rawRefute rb30 15744015 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb415 : rawRefute rb30 16220175 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb416 : rawRefute rb30 16235520 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb417 : rawRefute rb30 13645229 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb418 : rawRefute rb30 15139278 5 := empty_bank
+def hw419 : List W := [
+  ⟨0xf, 0x3fff, 0x3060c183060c183060c183, 0x3e7c, 0x3060c183060c183060fe7c, 0x40001001040040000000001000040000040001000001000000000, 0x0, 0x40001001040040000000001000040000040001000001000000000⟩,
+  ⟨0x1e0, 0x7ffffc000, 0x4081020408102040810204, 0x7bf7ec000, 0x40810204081027bf7ec204, 0x40000040000001000000001041001000001000040040000000001, 0x0, 0x40000040000001000000001041001000001000040040000000001⟩,
+  ⟨0x3c00, 0x1fff800000000, 0x183060c183060c183060c18, 0x19f3800000000, 0x183060c18319f3983060c18, 0x1000000001000000000000040000040000000001000040000000, 0x0, 0x1000000001000000000000040000040000000001000040000000⟩,
+  ⟨0x78000, 0x7ffe000000000000, 0x60c183060c183060c183060, 0x1f3e000000000000, 0x60c18301f3f83060c183060, 0x40000000000040000000001000001000040000000001000000, 0x0, 0x40000000000040000000001000001000040000000001000000⟩,
+  ⟨0x108421, 0x3f800003f8001fc07f, 0x20408102040810204081020, 0x2f800002f80017c05f, 0x204082fa04082fa0417d05f, 0x1000001000000040001000000000000041040000000000001000, 0x0, 0x1000001000000040001000000000000041040000000000001000⟩,
+  ⟨0x210842, 0x1fc000fe00000fe03f80, 0x8102040810204081020408, 0x1dc000ee00000ee03b80, 0x811dc408ee20408ee23b88, 0x40000041000000000040000000000000001041000000000040, 0x0, 0x40000041000000000040000000000000001041000000000040⟩,
+  ⟨0x421084, 0xfe00000000007f0000000, 0x51a3468d1a3468d1a3468d1, 0x5c00000000002e0000000, 0x515d468d1a3468aea3468d1, 0x1040000041001000000000000000000000000000000000000, 0x0, 0x1040000041001000000000000000000000000000000000000⟩,
+  ⟨0x842108, 0x7f000007f01fc0000000000, 0x60c183060c183060c18306, 0x79000007901e40000000000, 0x790c183790de43060c18306, 0x40000000000000000040000000000000000000000040000000000, 0x0, 0x40000000000000000040000000000000000000000040000000000⟩]
+def hd419 := bankData rb30 16236015 10 [(16235535,9), (14071213,9), (15153614,9), (507375,9), (15744495,8), (16220655,8), (16236000,8), (7576583,7), (14057901,7), (14070797,7), (14071200,7), (14694862,7), (15153166,7), (15153600,7), (15855,7), (492015,7), (506895,7), (507360,7), (15744015,6), (16220175,6), (16235520,6), (439725,7), (473550,7), (7576807,7), (11906411,7), (14798,6), (371723,6), (372064,6), (426413,6), (439712,6), (473536,6), (11906059,6), (11906400,6), (13645229,6), (15139278,6), (7576576,5)] hw419
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb419 : rawRefute rb30 16236015 10 := by
+  refine bank_parts hd419 ?_ ?_
+  · exact (ball_cons (from_bank hb14) (ball_cons hb412 (ball_cons hb413 (ball_cons (from_global lower12) (ball_cons (from_global lower68) (ball_cons (from_global lower70) (ball_cons (from_global lower73) (ball_cons (from_bank hb9) (ball_cons (from_global lower69) (ball_cons (from_bank hb11) (ball_cons (from_global lower71) (ball_cons (from_global lower67) (ball_cons (from_bank hb13) (ball_cons (from_global lower72) (ball_cons (from_global lower1) (ball_cons (from_global lower3) (ball_cons (from_global lower5) (ball_cons (from_global lower8) (ball_cons hb414 (ball_cons hb415 (ball_cons hb416 (ball_cons (from_global lower9) (ball_cons (from_global lower11) (ball_cons (from_global lower76) (ball_cons (from_global lower78) (ball_cons (from_global lower0) (ball_cons (from_global lower4) (ball_cons (from_global lower6) (ball_cons (from_global lower2) (ball_cons (from_global lower7) (ball_cons (from_global lower10) (ball_cons (from_global lower39) (ball_cons (from_global lower79) (ball_cons hb417 (ball_cons hb418 (ball_cons (from_bank hb8) ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd419) (bankSearch hd419) 1 (by decide +kernel)
+    apply all_next (bankStates hd419) (bankSearch hd419) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd419) (bankSearch hd419) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd419) (bankSearch hd419) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+lemma hb420 : rawRefute rb31 459214 5 := empty_bank
+def hw421 : List W := [
   ⟨0xf, 0x3ff, 0xc6318c63, 0x39c, 0xc6318f9c, 0x41000000, 0x0, 0x41000000⟩,
   ⟨0x1e0, 0x1fffc00, 0x108421084, 0x1bdec00, 0x109bdec84, 0x40000, 0x0, 0x40000⟩,
   ⟨0x8021, 0x7c1f, 0x210842108, 0x5c17, 0x210845d17, 0x40001000, 0x0, 0x40001000⟩,
@@ -7492,12 +6637,12 @@ def hw413 : List W := [
   ⟨0x40108, 0x7c0000000, 0x18c6318c6, 0x640000000, 0x64c6318c6, 0x0, 0x0, 0x0⟩]
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma hb413 : rawRefute rb31 492015 7 := by
-  apply check_bank [(426413,7), (360811,6), (459214,6), (360459,5), (360800,5), (459200,5)] hw413 (by decide +kernel)
-  exact (ball_cons hb239 (ball_cons (from_bank hb251) (ball_cons hb412 (ball_cons (from_bank hb247) (ball_cons (from_bank hb43) (ball_cons (from_bank hb45) ball_nil))))))
+lemma hb421 : rawRefute rb31 492015 7 := by
+  apply check_bank [(426413,7), (360811,6), (459214,6), (360459,5), (360800,5), (459200,5)] hw421 (by decide +kernel)
+  exact (ball_cons hb239 (ball_cons (from_bank hb251) (ball_cons hb420 (ball_cons (from_bank hb247) (ball_cons (from_bank hb43) (ball_cons (from_bank hb45) ball_nil))))))
 set_option maxRecDepth 180000 in
-lemma hb414 : rawRefute rb31 393612 4 := empty_bank
-def hw415 : List W := [
+lemma hb422 : rawRefute rb31 393612 4 := empty_bank
+def hw423 : List W := [
   ⟨0xf, 0x3fff, 0x3060c183060c183, 0x3e7c, 0x3060c183060fe7c, 0x1040001040040040001000001041001001040000001000000, 0x0, 0x1040001040040040001000001041001001040000001000000⟩,
   ⟨0x1e0, 0x7ffffc000, 0x408102040810204, 0x7bf7ec000, 0x4081027bf7ec204, 0x40001001000001040001000040000040040000001000000040000, 0x0, 0x40001001000001040001000040000040040000001000000040000⟩,
   ⟨0x3c00, 0x1fff800000000, 0x183060c183060c18, 0x19f3800000000, 0x18319f3983060c18, 0x41001041001000040000001001040040000040000001001, 0x0, 0x41001041001000040000001001040040000040000001001⟩,
@@ -7505,21 +6650,21 @@ def hw415 : List W := [
   ⟨0x10842, 0xfe00000fe03f80, 0x810204081020408, 0xee00000ee03b80, 0x8ee20408ee23b88, 0x1041001041040001000000000001000000000001040, 0x0, 0x1041001041040001000000000001000000000001040⟩,
   ⟨0x21084, 0x7f0000000, 0x51a3468d1a3468d1, 0x2e0000000, 0x51a3468aea3468d1, 0x41040041041041040041040000041040040000000, 0x0, 0x41040041041041040041040000041040040000000⟩,
   ⟨0x42108, 0x7f01fc0000000000, 0x60c183060c18306, 0x7901e40000000000, 0x790de43060c18306, 0x41000000000000040000001040040000000000000000000000000, 0x0, 0x41000000000000040000001040040000000000000000000000000⟩]
-def hd415 := bankData rb31 507375 9 [(492015,8), (439725,8), (426413,7), (506895,7), (507360,7), (372075,7), (473550,7), (360811,6), (371723,6), (372064,6), (439712,6), (459214,6), (473536,6), (360459,5), (360800,5), (371712,5), (459200,5), (101475,6), (304425,6), (101379,5), (101472,5), (295209,5), (304137,5), (304416,5), (393612,5), (101376,4), (294921,4), (295200,4), (393600,4), (15855,7), (491535,5), (492000,5), (506880,5), (14798,6), (236775,6), (236551,5)] hw415
+def hd423 := bankData rb31 507375 9 [(492015,8), (439725,8), (426413,7), (506895,7), (507360,7), (372075,7), (473550,7), (360811,6), (371723,6), (372064,6), (439712,6), (459214,6), (473536,6), (360459,5), (360800,5), (371712,5), (459200,5), (101475,6), (304425,6), (101379,5), (101472,5), (295209,5), (304137,5), (304416,5), (393612,5), (101376,4), (294921,4), (295200,4), (393600,4), (15855,7), (491535,5), (492000,5), (506880,5), (14798,6), (236775,6), (236551,5)] hw423
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma hb415 : rawRefute rb31 507375 9 := by
-  refine bank_parts hd415 ?_ ?_
-  · exact (ball_cons hb413 (ball_cons hb240 (ball_cons hb239 (ball_cons (from_global lower5) (ball_cons (from_global lower8) (ball_cons (from_bank hb248) (ball_cons (from_global lower11) (ball_cons (from_bank hb251) (ball_cons (from_global lower4) (ball_cons (from_global lower6) (ball_cons (from_global lower7) (ball_cons hb412 (ball_cons (from_global lower10) (ball_cons (from_bank hb247) (ball_cons (from_bank hb43) (ball_cons (from_bank hb44) (ball_cons (from_bank hb45) (ball_cons (from_bank hb249) (ball_cons (from_bank hb250) (ball_cons (from_bank hb253) (ball_cons (from_bank hb41) (ball_cons (from_bank hb254) (ball_cons (from_bank hb255) (ball_cons (from_bank hb42) (ball_cons hb414 (ball_cons (from_bank hb37) (ball_cons hb238 (ball_cons (from_bank hb50) (ball_cons (from_bank hb51) (ball_cons (from_global lower1) (ball_cons hb257 (ball_cons (from_bank hb55) (ball_cons (from_bank hb56) (ball_cons (from_global lower0) (ball_cons (from_global lower35) (ball_cons (from_global lower19) ball_nil))))))))))))))))))))))))))))))))))))
+lemma hb423 : rawRefute rb31 507375 9 := by
+  refine bank_parts hd423 ?_ ?_
+  · exact (ball_cons hb421 (ball_cons hb240 (ball_cons hb239 (ball_cons (from_global lower5) (ball_cons (from_global lower8) (ball_cons (from_bank hb248) (ball_cons (from_global lower11) (ball_cons (from_bank hb251) (ball_cons (from_global lower4) (ball_cons (from_global lower6) (ball_cons (from_global lower7) (ball_cons hb420 (ball_cons (from_global lower10) (ball_cons (from_bank hb247) (ball_cons (from_bank hb43) (ball_cons (from_bank hb44) (ball_cons (from_bank hb45) (ball_cons (from_bank hb249) (ball_cons (from_bank hb250) (ball_cons (from_bank hb253) (ball_cons (from_bank hb41) (ball_cons (from_bank hb254) (ball_cons (from_bank hb255) (ball_cons (from_bank hb42) (ball_cons hb422 (ball_cons (from_bank hb37) (ball_cons hb238 (ball_cons (from_bank hb50) (ball_cons (from_bank hb51) (ball_cons (from_global lower1) (ball_cons hb257 (ball_cons (from_bank hb55) (ball_cons (from_bank hb56) (ball_cons (from_global lower0) (ball_cons (from_global lower35) (ball_cons (from_global lower19) ball_nil))))))))))))))))))))))))))))))))))))
   ·
-    apply all_first (bankStates hd415) (bankSearch hd415) 1 (by decide +kernel)
-    apply all_next (bankStates hd415) (bankSearch hd415) 1 1 (by decide +kernel)
-    apply all_next (bankStates hd415) (bankSearch hd415) 2 1 (by decide +kernel)
-    apply all_next (bankStates hd415) (bankSearch hd415) 3 1 (by decide +kernel)
+    apply all_first (bankStates hd423) (bankSearch hd423) 1 (by decide +kernel)
+    apply all_next (bankStates hd423) (bankSearch hd423) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd423) (bankSearch hd423) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd423) (bankSearch hd423) 3 1 (by decide +kernel)
     exact (by decide +kernel)
 set_option maxRecDepth 180000 in
-lemma hb416 : rawRefute rb32 13741 5 := empty_bank
-def hw417 : List W := [
+lemma hb424 : rawRefute rb32 13741 5 := empty_bank
+def hw425 : List W := [
   ⟨0xf, 0x3ff, 0xc6318c63, 0x39c, 0xc6318f9c, 0x41000000, 0x0, 0x41000000⟩,
   ⟨0x1e0, 0x1fffc00, 0x108421084, 0x1bdec00, 0x109bdec84, 0x40000, 0x0, 0x40000⟩,
   ⟨0x421, 0x3e007c1f, 0x0, 0x3e007c1f, 0x3e007c1f, 0x1, 0x0, 0x1⟩,
@@ -7528,12 +6673,12 @@ def hw417 : List W := [
   ⟨0x2108, 0x7c0000000, 0x18c6318c6, 0x640000000, 0x64c6318c6, 0x0, 0x0, 0x0⟩]
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma hb417 : rawRefute rb32 15855 7 := by
-  apply check_bank [(14798,7), (11627,6), (13741,6), (11275,5), (11616,5), (13728,5)] hw417 (by decide +kernel)
-  exact (ball_cons hb263 (ball_cons (from_bank hb274) (ball_cons hb416 (ball_cons (from_bank hb270) (ball_cons (from_bank hb70) (ball_cons (from_bank hb71) ball_nil))))))
+lemma hb425 : rawRefute rb32 15855 7 := by
+  apply check_bank [(14798,7), (11627,6), (13741,6), (11275,5), (11616,5), (13728,5)] hw425 (by decide +kernel)
+  exact (ball_cons hb263 (ball_cons (from_bank hb274) (ball_cons hb424 (ball_cons (from_bank hb270) (ball_cons (from_bank hb70) (ball_cons (from_bank hb71) ball_nil))))))
 set_option maxRecDepth 180000 in
-lemma hb418 : rawRefute rb32 12684 4 := empty_bank
-def hw419 : List W := [
+lemma hb426 : rawRefute rb32 12684 4 := empty_bank
+def hw427 : List W := [
   ⟨0xf, 0x3fff, 0x3060c183060c183, 0x3e7c, 0x3060c183060fe7c, 0x1040001041001001000000001041001041000000001000000, 0x0, 0x1040001041001001000000001041001041000000001000000⟩,
   ⟨0x1e0, 0x7ffffc000, 0x408102040810204, 0x7bf7ec000, 0x4081027bf7ec204, 0x40001001001000040040040000001000040000040000000040000, 0x0, 0x40001001001000040040040000001000040000040000000040000⟩,
   ⟨0x78000, 0x7ffe000000000000, 0x60c183060c183060, 0x1f3e000000000000, 0x1f3f83060c183060, 0x41000041040000001040000041040000001040000001001, 0x0, 0x41000041040000001040000041040000001040000001001⟩,
@@ -7541,17 +6686,17 @@ def hw419 : List W := [
   ⟨0x10842, 0xfe00000fe03f80, 0x810204081020408, 0xee00000ee03b80, 0x8ee20408ee23b88, 0x40000000040000000001000000040000040001001000000000, 0x0, 0x40000000040000000001000000040000040001001000000000⟩,
   ⟨0x21084, 0x7f0000000, 0x51a3468d1a3468d1, 0x2e0000000, 0x51a3468aea3468d1, 0x1001041041040041041001040001040040040000000, 0x0, 0x1001041041040041041001040001040040040000000⟩,
   ⟨0x42108, 0x7f01fc0000000000, 0x60c183060c18306, 0x7901e40000000000, 0x790de43060c18306, 0x41000000001000000001040000040000000000000000000000000, 0x0, 0x41000000001000000001040000040000000000000000000000000⟩]
-def hd419 := bankData rb32 507375 9 [(15855,8), (473550,8), (14798,7), (506895,7), (507360,7), (372075,7), (439725,7), (11627,6), (13741,6), (371723,6), (372064,6), (439712,6), (473536,6), (11275,5), (11616,5), (13728,5), (371712,5), (101475,6), (338250,6), (10570,5), (12684,5), (101379,5), (101472,5), (337930,5), (338240,5), (10250,4), (10560,4), (12672,4), (101376,4), (492015,7), (15375,5), (15840,5), (506880,5), (426413,6), (236775,6), (236551,5)] hw419
+def hd427 := bankData rb32 507375 9 [(15855,8), (473550,8), (14798,7), (506895,7), (507360,7), (372075,7), (439725,7), (11627,6), (13741,6), (371723,6), (372064,6), (439712,6), (473536,6), (11275,5), (11616,5), (13728,5), (371712,5), (101475,6), (338250,6), (10570,5), (12684,5), (101379,5), (101472,5), (337930,5), (338240,5), (10250,4), (10560,4), (12672,4), (101376,4), (492015,7), (15375,5), (15840,5), (506880,5), (426413,6), (236775,6), (236551,5)] hw427
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma hb419 : rawRefute rb32 507375 9 := by
-  refine bank_parts hd419 ?_ ?_
-  · exact (ball_cons hb417 (ball_cons hb264 (ball_cons hb263 (ball_cons (from_global lower5) (ball_cons (from_global lower8) (ball_cons (from_bank hb271) (ball_cons (from_global lower9) (ball_cons (from_bank hb274) (ball_cons hb416 (ball_cons (from_global lower4) (ball_cons (from_global lower6) (ball_cons (from_global lower7) (ball_cons (from_global lower10) (ball_cons (from_bank hb270) (ball_cons (from_bank hb70) (ball_cons (from_bank hb71) (ball_cons (from_bank hb74) (ball_cons (from_bank hb272) (ball_cons (from_bank hb273) (ball_cons (from_bank hb275) (ball_cons hb418 (ball_cons (from_bank hb276) (ball_cons (from_bank hb72) (ball_cons (from_bank hb277) (ball_cons (from_bank hb73) (ball_cons (from_bank hb262) (ball_cons (from_bank hb65) (ball_cons (from_bank hb79) (ball_cons (from_bank hb67) (ball_cons (from_global lower3) (ball_cons hb279 (ball_cons (from_bank hb83) (ball_cons (from_bank hb84) (ball_cons (from_global lower2) (ball_cons (from_global lower35) (ball_cons (from_global lower19) ball_nil))))))))))))))))))))))))))))))))))))
+lemma hb427 : rawRefute rb32 507375 9 := by
+  refine bank_parts hd427 ?_ ?_
+  · exact (ball_cons hb425 (ball_cons hb264 (ball_cons hb263 (ball_cons (from_global lower5) (ball_cons (from_global lower8) (ball_cons (from_bank hb271) (ball_cons (from_global lower9) (ball_cons (from_bank hb274) (ball_cons hb424 (ball_cons (from_global lower4) (ball_cons (from_global lower6) (ball_cons (from_global lower7) (ball_cons (from_global lower10) (ball_cons (from_bank hb270) (ball_cons (from_bank hb70) (ball_cons (from_bank hb71) (ball_cons (from_bank hb74) (ball_cons (from_bank hb272) (ball_cons (from_bank hb273) (ball_cons (from_bank hb275) (ball_cons hb426 (ball_cons (from_bank hb276) (ball_cons (from_bank hb72) (ball_cons (from_bank hb277) (ball_cons (from_bank hb73) (ball_cons (from_bank hb262) (ball_cons (from_bank hb65) (ball_cons (from_bank hb79) (ball_cons (from_bank hb67) (ball_cons (from_global lower3) (ball_cons hb279 (ball_cons (from_bank hb83) (ball_cons (from_bank hb84) (ball_cons (from_global lower2) (ball_cons (from_global lower35) (ball_cons (from_global lower19) ball_nil))))))))))))))))))))))))))))))))))))
   ·
-    apply all_first (bankStates hd419) (bankSearch hd419) 1 (by decide +kernel)
-    apply all_next (bankStates hd419) (bankSearch hd419) 1 1 (by decide +kernel)
-    apply all_next (bankStates hd419) (bankSearch hd419) 2 1 (by decide +kernel)
-    apply all_next (bankStates hd419) (bankSearch hd419) 3 1 (by decide +kernel)
+    apply all_first (bankStates hd427) (bankSearch hd427) 1 (by decide +kernel)
+    apply all_next (bankStates hd427) (bankSearch hd427) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd427) (bankSearch hd427) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd427) (bankSearch hd427) 3 1 (by decide +kernel)
     exact (by decide +kernel)
 set_option maxRecDepth 150000 in
 set_option maxHeartbeats 0 in
@@ -7671,17 +6816,21 @@ lemma hp29 : excludesLive 33554431 16065763 11 rb29 :=
   excludesLive_of_raw (U := 507375) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb411
 set_option maxRecDepth 150000 in
 set_option maxHeartbeats 0 in
+lemma hp30 : excludesLive 33554431 16065763 11 rb30 :=
+  excludesLive_of_raw (U := 16236015) (B := 10) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb419
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
 lemma hp31 : excludesLive 33554431 16065763 11 rb31 :=
-  excludesLive_of_raw (U := 507375) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb415
+  excludesLive_of_raw (U := 507375) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb423
 set_option maxRecDepth 150000 in
 set_option maxHeartbeats 0 in
 lemma hp32 : excludesLive 33554431 16065763 11 rb32 :=
-  excludesLive_of_raw (U := 507375) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb419
+  excludesLive_of_raw (U := 507375) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb427
 set_option maxRecDepth 150000 in
 set_option maxHeartbeats 0 in
 lemma hp33 : excludesLive 33554431 16065763 11 rb33 :=
   excludesLive_of_raw (U := 507360) (B := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (raw_shrink hb97 (by decide +kernel) (by decide))
-def markedBanks : List (List ℕ) := [rb0, rb1, rb2, rb3, rb4, rb6, rb7, rb8, rb9, rb10, rb11, rb12, rb13, rb14, rb15, rb16, rb17, rb18, rb19, rb20, rb21, rb22, rb23, rb24, rb25, rb26, rb27, rb28, rb29, rb31, rb32, rb33]
+def markedBanks : List (List ℕ) := [rb0, rb1, rb2, rb3, rb4, rb6, rb7, rb8, rb9, rb10, rb11, rb12, rb13, rb14, rb15, rb16, rb17, rb18, rb19, rb20, rb21, rb22, rb23, rb24, rb25, rb26, rb27, rb28, rb29, rb30, rb31, rb32, rb33]
 def marked (xs : List ℕ) : Bool := markedBanks.contains xs
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
@@ -7690,7 +6839,7 @@ lemma pin_sound : ∀ xs, marked xs = true → excludesLive 33554431 16065763 11
   have belongs := List.contains_iff_mem.mp hit
   change xs ∈ markedBanks at belongs
   simp only [markedBanks, List.mem_cons, List.not_mem_nil, or_false] at belongs
-  rcases belongs with eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn
+  rcases belongs with eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn
   · subst xs; exact hp0
   · subst xs; exact hp1
   · subst xs; exact hp2
@@ -7720,17 +6869,18 @@ lemma pin_sound : ∀ xs, marked xs = true → excludesLive 33554431 16065763 11
   · subst xs; exact hp27
   · subst xs; exact hp28
   · subst xs; exact hp29
+  · subst xs; exact hp30
   · subst xs; exact hp31
   · subst xs; exact hp32
   · subst xs; exact hp33
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma left_list : (states101.filter (fun s => !(marked (s.ws.map W.tt)))) = root101_5 ++ root101_30 ++ root101_34 ++ root101_35 := by rfl
+lemma left_list : (states101.filter (fun s => !(marked (s.ws.map W.tt)))) = root101_5 ++ root101_34 ++ root101_35 := by rfl
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma left_search : (states101.filter (fun s => !(marked (s.ws.map W.tt)))).all search101 = true := by
   rw [left_list]
-  simp only [List.all_append, part101_5, part101_30, part101_34, part101_35, Bool.and_true]
+  simp only [List.all_append, part101_5, part101_34, part101_35, Bool.and_true]
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma lower101 : SubRefute 33554431 11 := prove_mixed (pin := marked) metadata101 (ball_cons lower37 (ball_cons lower66 (ball_cons lower85 (ball_cons lower12 (ball_cons lower90 (ball_cons lower95 (ball_cons lower97 (ball_cons lower98 (ball_cons lower99 (ball_cons lower68 (ball_cons lower89 (ball_cons lower70 (ball_cons lower94 (ball_cons lower44 (ball_cons lower73 (ball_cons lower96 (ball_cons lower100 (ball_cons lower14 (ball_cons lower74 (ball_cons lower75 (ball_cons lower1 (ball_cons lower3 (ball_cons lower5 (ball_cons lower15 (ball_cons lower8 (ball_cons lower13 (ball_cons lower16 (ball_cons lower17 (ball_cons lower9 (ball_cons lower11 (ball_cons lower67 (ball_cons lower69 (ball_cons lower71 (ball_cons lower72 (ball_cons lower0 (ball_cons lower2 ball_nil)))))))))))))))))))))))))))))))))))) pin_sound left_search
