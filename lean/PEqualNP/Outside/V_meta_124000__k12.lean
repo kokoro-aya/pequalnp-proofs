@@ -4046,6 +4046,2135 @@ lemma hINP_cov : (List.range 10).all (fun i =>
     Nat.beq x 0 || Nat.beq x CELL_FULL || (INP_ALL.map (fun u => Nat.land u CELL_FULL)).contains x) = true := by decide +kernel
 lemma hGOAL_eq : enc (allCells.map (fun p => (23776739 : ℕ).testBit (5 * p.1.val + p.2.val))) = TARGET_FULL := by decide +kernel
 
+def rawAv (raw : List ℕ) (M : ℕ) : Finset ℕ :=
+  (raw.map (· &&& M)).toFinset.filter (fun w => w ≠ 0 ∧ w ≠ M)
+
+def rawRefute (raw : List ℕ) (M k : ℕ) : Prop :=
+  ¬ build (bopM M) (uopM M) (TARGET_FULL &&& M) k (rawAv raw M)
+
+theorem raw_of_lower {raw : List ℕ} {M k : ℕ} (sub : rawAv raw M ⊆ avM M)
+    (h : SubRefute M k) : rawRefute raw M k := fun hb => h (build_subset hb sub)
+
+theorem lower_weaken {M a b : ℕ} (h : SubRefute M a) (le : b ≤ a) : SubRefute M b :=
+  fun hb => h (build_mono hb le)
+
+def excludesLive (M target K : ℕ) (raw : List ℕ) : Prop :=
+  ∀ zs : List ℕ, zs.length ≤ K → ¬ liveTrace (bopM M) (uopM M) target zs raw.toFinset
+
+theorem excludesLive_of_raw {raw : List ℕ} {M U K B : ℕ}
+    (hsub : U &&& M = U)
+    (ht0 : (TARGET_FULL &&& M) &&& U ≠ 0) (ht1 : (TARGET_FULL &&& M) &&& U ≠ U)
+    (hcost : K ≤ B + (raw.toFinset.filter (fun x => isFlatOn U x = true)).card)
+    (h : rawRefute raw U B) : excludesLive M (TARGET_FULL &&& M) K raw := by
+  intro zs hlen trace
+  have cover : ∀ w ∈ raw.toFinset, inAvailM U (rawAv raw U) (w &&& U) := by
+    intro w hw
+    by_cases a : w &&& U = 0
+    · exact Or.inl a
+    by_cases b : w &&& U = U
+    · exact Or.inr (Or.inl b)
+    exact Or.inr (Or.inr (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr
+      (List.mem_map.mpr ⟨w, List.mem_toFinset.mp hw, rfl⟩), a, b⟩))
+  obtain ⟨m, hm, hb⟩ := liveTrace_proj_submat hsub ht0 ht1 zs raw.toFinset (rawAv raw U) trace cover
+  have eqT : (TARGET_FULL &&& M) &&& U = TARGET_FULL &&& U := by
+    rw [Nat.and_assoc, Nat.and_comm M U, hsub]
+  rw [eqT] at hb
+  exact h (build_mono hb (by omega))
+
+def rawMeta (raw : List ℕ) (M target ngoal m60 guard binit K : ℕ) (lanes : List (ℕ × ℕ)) (inpw : List W) : Bool :=
+  let pairs := mkPairs M target (List.range NM)
+  Nat.beq (Nat.land M CELL_FULL) M &&
+  Nat.beq target (Nat.land TARGET_FULL M) && !Nat.beq target 0 && !Nat.beq target M &&
+  Nat.beq ngoal (Nat.xor M target) &&
+  Nat.beq m60 (2 ^ pairs.length - 1) &&
+  Nat.beq guard (packedGuard lanes.length) &&
+  Nat.beq binit (packedBInit K lanes) &&
+  Nat.ble K 15 &&
+  lanes.all (fun p => Nat.beq (Nat.land p.1 M) p.1 &&
+    !Nat.beq (Nat.land TARGET_FULL p.1) 0 && !Nat.beq (Nat.land TARGET_FULL p.1) p.1 &&
+    Nat.ble 1 p.2 && Nat.ble p.2 16) &&
+  decide (inpw.map W.tt).Nodup &&
+  inpw.all (checkW M pairs lanes) &&
+  raw.all (fun x => let y := Nat.land x M; Nat.beq y 0 || Nat.beq y M || (inpw.map W.tt).contains y) &&
+  inpw.all (fun w => (raw.map (fun x => Nat.land x M)).contains w.tt)
+
+theorem prove_raw {raw : List ℕ} {M target ngoal m60 guard binit K : ℕ} {lanes : List (ℕ × ℕ)} {inpw : List W}
+    (hchk : rawMeta raw M target ngoal m60 guard binit K lanes inpw = true)
+    (hL : ∀ p ∈ lanes, rawRefute raw p.1 (p.2 - 1))
+    (hRoots : ((inpw.sublists.filter (okRoot m60 guard binit K)).map (fun l => (⟨0, Nat.sub binit (sumC l), l⟩ : St))).all
+      (fun s => !noptF M target ngoal m60 guard K s.ls s.pz s.ws) = true) :
+    rawRefute raw M K := by
+  unfold rawMeta at hchk
+  simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.beq_eq, Nat.ble_eq, land_eq, xor_eq,
+    decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hchk
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hM_sub, ht_eq⟩, ht0_b⟩, ht1_b⟩, hngoal⟩, hm60⟩, hguard⟩, hbinit⟩, hK11⟩, hL_chk⟩, hnd_inpw⟩, hwf_inpw⟩, hcov_inpw⟩, hsub_inpw⟩ := hchk
+  have ht0 : target ≠ 0 := fun he => by simp [he] at ht0_b
+  have ht1 : target ≠ M := fun he => by simp [he] at ht1_b
+  let pairs := mkPairs M target (List.range NM)
+  have hpairs : ∀ pq ∈ pairs, M.testBit pq.1 = true ∧ target.testBit pq.1 = true ∧
+      M.testBit pq.2 = true ∧ target.testBit pq.2 = false := valid_mkPairs M target (List.range NM)
+  have hL_props : ∀ p ∈ lanes, p.1 &&& M = p.1 ∧ target &&& p.1 ≠ 0 ∧ target &&& p.1 ≠ p.1 ∧
+      1 ≤ p.2 ∧ ¬ build (bopM p.1) (uopM p.1) (target &&& p.1) (p.2 - 1) ((rawAv raw) p.1) := by
+    intro p hp
+    obtain ⟨⟨⟨⟨hp_sub, htp0⟩, htp1⟩, hp1⟩, _⟩ := hL_chk p hp
+    have htp_eq : target &&& p.1 = TARGET_FULL &&& p.1 := by
+      rw [ht_eq, Nat.and_assoc, Nat.and_comm M p.1, hp_sub]
+    refine ⟨hp_sub, ?_, ?_, hp1, ?_⟩
+    · rw [htp_eq]; intro he; simp [he] at htp0
+    · rw [htp_eq]; intro he; simp [he] at htp1
+    · rw [htp_eq]; exact hL p hp
+  have hL_bnd : ∀ p ∈ lanes, 1 ≤ p.2 ∧ p.2 ≤ 20 + K := by
+    intro p hp
+    have hc := hL_chk p hp
+    exact ⟨hc.1.2, by have := hc.2; omega⟩
+  intro hb
+  rw [← ht_eq] at hb
+  obtain ⟨zs, hzs_le, S, hS_sub, hpor⟩ := exists_min_por hb
+  let l := inpw.filter (fun w => decide (w.tt ∈ S))
+  have hl_sub : l ∈ inpw.sublists := List.mem_sublists.mpr List.filter_sublist
+  have hl_nd : (l.map W.tt).Nodup := by
+    have hsubl : (l.map W.tt).Sublist (inpw.map W.tt) := List.Sublist.map W.tt List.filter_sublist
+    exact hnd_inpw.sublist hsubl
+  have hwf_l : ∀ w ∈ l, WWF M pairs lanes w := fun w hw =>
+    checkW_WWF (hwf_inpw w (List.mem_filter.mp hw).1)
+  have hl_fs : (l.map W.tt).toFinset = S := by
+    ext x; simp only [l, List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro ⟨w, ⟨_, hwS⟩, rfl⟩; exact hwS
+    · intro hxS
+      have hx_av := hS_sub hxS
+      simp only [rawAv, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hx_av
+      rcases hx_av with ⟨⟨u, hu_in, rfl⟩, hx0, hx1⟩
+      rcases hcov_inpw u hu_in with (h0 | h1) | hmem
+      · exact absurd h0 hx0
+      · exact absurd h1 hx1
+      · obtain ⟨w, hw_in, hw_tt⟩ := List.mem_map.mp hmem
+        exact ⟨w, ⟨hw_in, hw_tt.symm ▸ hxS⟩, hw_tt⟩
+  have hpor' : livePor (bopM M) (uopM M) target 0 zs (l.map W.tt).toFinset := hl_fs ▸ hpor
+  have htr' := livePor_to_trace hpor'
+  have hcard_l : l.length ≤ K + 1 := by
+    have := liveTrace_card htr'
+    rw [List.toFinset_card_of_nodup hl_nd, List.length_map] at this; omega
+  have hbi := packedBInit_props K lanes (by omega) hL_bnd
+  have hsc := sumC_props hwf_l (by omega)
+  have hsub_bi := laneVal_sub_packed lanes.length (packedBInit K lanes) (sumC l) hbi.1 hsc.1 (fun idx hidx => by
+    have hmem : lanes.getD idx (0, 0) ∈ lanes := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx]; exact List.getElem_mem hidx
+    have hsmall := (hL_chk _ hmem).2
+    have := hL_bnd _ hmem
+    rw [hbi.2 idx hidx, (hsc.2 idx hidx).1]; have := (hsc.2 idx hidx).2; omega)
+  have hinv_l : LaneInv (rawAv raw) lanes K (binit - sumC l) l := by
+    rw [hbinit]
+    refine ⟨hsub_bi.1, fun idx hidx => ?_⟩
+    have hmem : lanes.getD idx (0, 0) ∈ lanes := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx]; exact List.getElem_mem hidx
+    have hlp := hL_props _ hmem
+    have hsmall := (hL_chk _ hmem).2
+    have hlb := hL_bnd _ hmem
+    rw [hsub_bi.2 idx hidx, hbi.2 idx hidx, (hsc.2 idx hidx).1]
+    have hsl := (hsc.2 idx hidx).2
+    refine ⟨by omega, 0, (rawAv raw) (lanes.getD idx (0, 0)).1, Finset.Subset.refl _, ?_, by omega⟩
+    intro w hw
+    have hw_inpw : w ∈ inpw := (List.mem_filter.mp hw).1
+    obtain ⟨u, hu_in, hu_eq⟩ := List.mem_map.mp (hsub_inpw w hw_inpw)
+    have hwm : w.tt &&& (lanes.getD idx (0, 0)).1 = u &&& (lanes.getD idx (0, 0)).1 := by
+      rw [← hu_eq, Nat.and_assoc, Nat.and_comm M _, hlp.1]
+    rw [hwm]
+    by_cases h0 : u &&& (lanes.getD idx (0, 0)).1 = 0
+    · exact Or.inl h0
+    · by_cases h1 : u &&& (lanes.getD idx (0, 0)).1 = (lanes.getD idx (0, 0)).1
+      · exact Or.inr (Or.inl h1)
+      · exact Or.inr (Or.inr (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr (List.mem_map.mpr ⟨u, hu_in, rfl⟩), h0, h1⟩))
+  have hgd_l : (binit - sumC l) &&& guard = guard := by
+    rw [hguard]; exact laneInv_guard hL_props hl_nd hwf_l hinv_l htr' hzs_le
+  have hne : l.isEmpty = false := by
+    cases hl : l
+    · exfalso
+      have h1 := ncuts1_of_live hpairs hwf_l htr'
+      rw [hl, ncuts_nil] at h1
+      have hp_pos : 0 < pairs.length := by
+        have hpos : ∃ b < NM, M.testBit b = true ∧ target.testBit b = true := by
+          by_contra hall; push Not at hall
+          apply ht0; apply Nat.eq_of_testBit_eq; intro b
+          rw [Nat.zero_testBit]
+          by_cases hb' : b < NM
+          · by_cases hMb : M.testBit b = true
+            · exact Bool.eq_false_iff.mpr (hall b hb' hMb)
+            · have hm0 : M.testBit b = false := Bool.eq_false_iff.mpr hMb
+              rw [ht_eq, Nat.testBit_land, hm0, Bool.and_false]
+          · have hMb : M.testBit b = false := by
+              have := congrArg (fun n => n.testBit b) hM_sub
+              rw [Nat.testBit_land, testBit_CELL] at this; simp [hb'] at this; exact this
+            rw [ht_eq, Nat.testBit_land, hMb, Bool.and_false]
+        have hneg : ∃ b < NM, M.testBit b = true ∧ target.testBit b = false := by
+          by_contra hall; push Not at hall
+          apply ht1; apply Nat.eq_of_testBit_eq; intro b
+          by_cases hb' : b < NM
+          · by_cases hMb : M.testBit b = true
+            · have htb : target.testBit b = true := by
+                cases h : target.testBit b
+                · exact absurd h (hall b hb' hMb)
+                · rfl
+              rw [htb, hMb]
+            · have hm0 : M.testBit b = false := Bool.eq_false_iff.mpr hMb
+              rw [ht_eq, Nat.testBit_land, hm0, Bool.and_false]
+          · have hMb : M.testBit b = false := by
+              have := congrArg (fun n => n.testBit b) hM_sub
+              rw [Nat.testBit_land, testBit_CELL] at this; simp [hb'] at this; exact this
+            rw [ht_eq, Nat.testBit_land, hMb, Bool.and_false]
+        obtain ⟨p, hp1, hp2, hp3⟩ := hpos
+        obtain ⟨q, hq1, hq2, hq3⟩ := hneg
+        have hmem : (p, q) ∈ pairs := by
+          simp only [pairs, mkPairs, List.mem_flatMap, List.mem_map, List.mem_filter, List.mem_range,
+            Bool.and_eq_true, Bool.not_eq_true']
+          exact ⟨p, ⟨hp1, hp2, hp3⟩, q, ⟨hq1, hq2, hq3⟩, rfl⟩
+        exact List.length_pos_of_mem hmem
+      have hpow : 1 < 2 ^ pairs.length := Nat.one_lt_pow (Nat.ne_of_gt hp_pos) (by decide)
+      omega
+    · rfl
+  have hok : okRoot m60 guard binit K l = true := by
+    unfold okRoot
+    simp only [hne, Bool.not_false, Bool.true_and, Bool.and_eq_true, Nat.ble_eq, Nat.beq_eq, land_eq]
+    refine ⟨⟨⟨hcard_l, hgd_l⟩, ?_⟩, ?_⟩
+    · rw [hm60]
+      cases hlen : Nat.beq l.length (K + 1)
+      · simp only [Bool.not_false]; exact ncuts1_of_live hpairs hwf_l htr'
+      · simp only [Bool.not_true]; exact ncuts0_of_live hpairs hl_nd hwf_l htr' hzs_le (Nat.beq_eq.mp hlen)
+    · split_ifs with h
+      · rw [hm60]; exact disjPair_of_live hpairs hl_nd hwf_l htr' hzs_le h
+      · rfl
+  have hl_root : l ∈ inpw.sublists.filter (okRoot m60 guard binit K) := List.mem_filter.mpr ⟨hl_sub, hok⟩
+  have h1 := noptF_complete ht0 ht1 hpairs hL_props K 0 (binit - sumC l) zs l hl_nd hwf_l hinv_l hpor' hzs_le
+  rw [← hngoal, ← hm60, ← hguard] at h1
+  have h2 := List.all_eq_true.mp hRoots ⟨0, Nat.sub binit (sumC l), l⟩ (List.mem_map.mpr ⟨l, hl_root, rfl⟩)
+  change !noptF M target ngoal m60 guard K 0 (binit - sumC l) l = true at h2
+  rw [h1] at h2; exact Bool.noConfusion h2
+
+theorem prove_mixed {pin : List ℕ → Bool} {M target ngoal m60 guard binit K : ℕ} {lanes : List (ℕ × ℕ)} {inpw : List W}
+    (hchk : checkNode M target ngoal m60 guard binit K lanes inpw = true)
+    (hL : ∀ p ∈ lanes, SubRefute p.1 (p.2 - 1))
+    (hPin : ∀ xs, pin xs = true → excludesLive M target K xs)
+    (hRoots : (((inpw.sublists.filter (okRoot m60 guard binit K)).map
+      (fun l => (⟨0, Nat.sub binit (sumC l), l⟩ : St))).filter
+      (fun s => !(pin (s.ws.map W.tt)))).all
+      (fun s => !noptF M target ngoal m60 guard K s.ls s.pz s.ws) = true) :
+    SubRefute M K := by
+  unfold checkNode at hchk
+  simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.beq_eq, Nat.ble_eq, land_eq, xor_eq,
+    decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hchk
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hM_sub, ht_eq⟩, ht0_b⟩, ht1_b⟩, hngoal⟩, hm60⟩, hguard⟩, hbinit⟩, hK11⟩, hL_chk⟩, hnd_inpw⟩, hwf_inpw⟩, hcov_inpw⟩, hsub_inpw⟩ := hchk
+  have ht0 : target ≠ 0 := fun he => by simp [he] at ht0_b
+  have ht1 : target ≠ M := fun he => by simp [he] at ht1_b
+  let pairs := mkPairs M target (List.range NM)
+  have hpairs : ∀ pq ∈ pairs, M.testBit pq.1 = true ∧ target.testBit pq.1 = true ∧
+      M.testBit pq.2 = true ∧ target.testBit pq.2 = false := valid_mkPairs M target (List.range NM)
+  have hL_props : ∀ p ∈ lanes, p.1 &&& M = p.1 ∧ target &&& p.1 ≠ 0 ∧ target &&& p.1 ≠ p.1 ∧
+      1 ≤ p.2 ∧ ¬ build (bopM p.1) (uopM p.1) (target &&& p.1) (p.2 - 1) (avM p.1) := by
+    intro p hp
+    obtain ⟨⟨⟨⟨hp_sub, htp0⟩, htp1⟩, hp1⟩, _⟩ := hL_chk p hp
+    have htp_eq : target &&& p.1 = TARGET_FULL &&& p.1 := by
+      rw [ht_eq, Nat.and_assoc, Nat.and_comm M p.1, hp_sub]
+    refine ⟨hp_sub, ?_, ?_, hp1, ?_⟩
+    · rw [htp_eq]; intro he; simp [he] at htp0
+    · rw [htp_eq]; intro he; simp [he] at htp1
+    · rw [htp_eq]; exact hL p hp
+  have hL_bnd : ∀ p ∈ lanes, 1 ≤ p.2 ∧ p.2 ≤ 20 + K := by
+    intro p hp
+    have hc := hL_chk p hp
+    exact ⟨hc.1.2, by have := hc.2; omega⟩
+  intro hb
+  rw [← ht_eq] at hb
+  obtain ⟨zs, hzs_le, S, hS_sub, hpor⟩ := exists_min_por hb
+  let l := inpw.filter (fun w => decide (w.tt ∈ S))
+  have hl_sub : l ∈ inpw.sublists := List.mem_sublists.mpr List.filter_sublist
+  have hl_nd : (l.map W.tt).Nodup := by
+    have hsubl : (l.map W.tt).Sublist (inpw.map W.tt) := List.Sublist.map W.tt List.filter_sublist
+    exact hnd_inpw.sublist hsubl
+  have hwf_l : ∀ w ∈ l, WWF M pairs lanes w := fun w hw =>
+    checkW_WWF (hwf_inpw w (List.mem_filter.mp hw).1)
+  have hl_fs : (l.map W.tt).toFinset = S := by
+    ext x; simp only [l, List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro ⟨w, ⟨_, hwS⟩, rfl⟩; exact hwS
+    · intro hxS
+      have hx_av := hS_sub hxS
+      simp only [avM, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hx_av
+      rcases hx_av with ⟨⟨u, hu_in, rfl⟩, hx0, hx1⟩
+      rcases hcov_inpw u hu_in with (h0 | h1) | hmem
+      · exact absurd h0 hx0
+      · exact absurd h1 hx1
+      · obtain ⟨w, hw_in, hw_tt⟩ := List.mem_map.mp hmem
+        exact ⟨w, ⟨hw_in, hw_tt.symm ▸ hxS⟩, hw_tt⟩
+  have hpor' : livePor (bopM M) (uopM M) target 0 zs (l.map W.tt).toFinset := hl_fs ▸ hpor
+  have htr' := livePor_to_trace hpor'
+  have hcard_l : l.length ≤ K + 1 := by
+    have := liveTrace_card htr'
+    rw [List.toFinset_card_of_nodup hl_nd, List.length_map] at this; omega
+  have hbi := packedBInit_props K lanes (by omega) hL_bnd
+  have hsc := sumC_props hwf_l (by omega)
+  have hsub_bi := laneVal_sub_packed lanes.length (packedBInit K lanes) (sumC l) hbi.1 hsc.1 (fun idx hidx => by
+    have hmem : lanes.getD idx (0, 0) ∈ lanes := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx]; exact List.getElem_mem hidx
+    have hsmall := (hL_chk _ hmem).2
+    have := hL_bnd _ hmem
+    rw [hbi.2 idx hidx, (hsc.2 idx hidx).1]; have := (hsc.2 idx hidx).2; omega)
+  have hinv_l : LaneInv avM lanes K (binit - sumC l) l := by
+    rw [hbinit]
+    refine ⟨hsub_bi.1, fun idx hidx => ?_⟩
+    have hmem : lanes.getD idx (0, 0) ∈ lanes := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx]; exact List.getElem_mem hidx
+    have hlp := hL_props _ hmem
+    have hsmall := (hL_chk _ hmem).2
+    have hlb := hL_bnd _ hmem
+    rw [hsub_bi.2 idx hidx, hbi.2 idx hidx, (hsc.2 idx hidx).1]
+    have hsl := (hsc.2 idx hidx).2
+    refine ⟨by omega, 0, avM (lanes.getD idx (0, 0)).1, Finset.Subset.refl _, ?_, by omega⟩
+    intro w hw
+    have hw_inpw : w ∈ inpw := (List.mem_filter.mp hw).1
+    obtain ⟨u, hu_in, hu_eq⟩ := List.mem_map.mp (hsub_inpw w hw_inpw)
+    have hwm : w.tt &&& (lanes.getD idx (0, 0)).1 = u &&& (lanes.getD idx (0, 0)).1 := by
+      rw [← hu_eq, Nat.and_assoc, Nat.and_comm M _, hlp.1]
+    rw [hwm]
+    by_cases h0 : u &&& (lanes.getD idx (0, 0)).1 = 0
+    · exact Or.inl h0
+    · by_cases h1 : u &&& (lanes.getD idx (0, 0)).1 = (lanes.getD idx (0, 0)).1
+      · exact Or.inr (Or.inl h1)
+      · exact Or.inr (Or.inr (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr (List.mem_map.mpr ⟨u, hu_in, rfl⟩), h0, h1⟩))
+  have hgd_l : (binit - sumC l) &&& guard = guard := by
+    rw [hguard]; exact laneInv_guard hL_props hl_nd hwf_l hinv_l htr' hzs_le
+  have hne : l.isEmpty = false := by
+    cases hl : l
+    · exfalso
+      have h1 := ncuts1_of_live hpairs hwf_l htr'
+      rw [hl, ncuts_nil] at h1
+      have hp_pos : 0 < pairs.length := by
+        have hpos : ∃ b < NM, M.testBit b = true ∧ target.testBit b = true := by
+          by_contra hall; push Not at hall
+          apply ht0; apply Nat.eq_of_testBit_eq; intro b
+          rw [Nat.zero_testBit]
+          by_cases hb' : b < NM
+          · by_cases hMb : M.testBit b = true
+            · exact Bool.eq_false_iff.mpr (hall b hb' hMb)
+            · have hm0 : M.testBit b = false := Bool.eq_false_iff.mpr hMb
+              rw [ht_eq, Nat.testBit_land, hm0, Bool.and_false]
+          · have hMb : M.testBit b = false := by
+              have := congrArg (fun n => n.testBit b) hM_sub
+              rw [Nat.testBit_land, testBit_CELL] at this; simp [hb'] at this; exact this
+            rw [ht_eq, Nat.testBit_land, hMb, Bool.and_false]
+        have hneg : ∃ b < NM, M.testBit b = true ∧ target.testBit b = false := by
+          by_contra hall; push Not at hall
+          apply ht1; apply Nat.eq_of_testBit_eq; intro b
+          by_cases hb' : b < NM
+          · by_cases hMb : M.testBit b = true
+            · have htb : target.testBit b = true := by
+                cases h : target.testBit b
+                · exact absurd h (hall b hb' hMb)
+                · rfl
+              rw [htb, hMb]
+            · have hm0 : M.testBit b = false := Bool.eq_false_iff.mpr hMb
+              rw [ht_eq, Nat.testBit_land, hm0, Bool.and_false]
+          · have hMb : M.testBit b = false := by
+              have := congrArg (fun n => n.testBit b) hM_sub
+              rw [Nat.testBit_land, testBit_CELL] at this; simp [hb'] at this; exact this
+            rw [ht_eq, Nat.testBit_land, hMb, Bool.and_false]
+        obtain ⟨p, hp1, hp2, hp3⟩ := hpos
+        obtain ⟨q, hq1, hq2, hq3⟩ := hneg
+        have hmem : (p, q) ∈ pairs := by
+          simp only [pairs, mkPairs, List.mem_flatMap, List.mem_map, List.mem_filter, List.mem_range,
+            Bool.and_eq_true, Bool.not_eq_true']
+          exact ⟨p, ⟨hp1, hp2, hp3⟩, q, ⟨hq1, hq2, hq3⟩, rfl⟩
+        exact List.length_pos_of_mem hmem
+      have hpow : 1 < 2 ^ pairs.length := Nat.one_lt_pow (Nat.ne_of_gt hp_pos) (by decide)
+      omega
+    · rfl
+  have hok : okRoot m60 guard binit K l = true := by
+    unfold okRoot
+    simp only [hne, Bool.not_false, Bool.true_and, Bool.and_eq_true, Nat.ble_eq, Nat.beq_eq, land_eq]
+    refine ⟨⟨⟨hcard_l, hgd_l⟩, ?_⟩, ?_⟩
+    · rw [hm60]
+      cases hlen : Nat.beq l.length (K + 1)
+      · simp only [Bool.not_false]; exact ncuts1_of_live hpairs hwf_l htr'
+      · simp only [Bool.not_true]; exact ncuts0_of_live hpairs hl_nd hwf_l htr' hzs_le (Nat.beq_eq.mp hlen)
+    · split_ifs with h
+      · rw [hm60]; exact disjPair_of_live hpairs hl_nd hwf_l htr' hzs_le h
+      · rfl
+  have hl_root : l ∈ inpw.sublists.filter (okRoot m60 guard binit K) := List.mem_filter.mpr ⟨hl_sub, hok⟩
+  by_cases isPin : pin (l.map W.tt) = true
+  · exact hPin _ isPin zs hzs_le htr'
+  have keep : !(pin (l.map W.tt)) = true := by simpa using isPin
+  have h1 := noptF_complete ht0 ht1 hpairs hL_props K 0 (binit - sumC l) zs l hl_nd hwf_l hinv_l hpor' hzs_le
+  rw [← hngoal, ← hm60, ← hguard] at h1
+  have h2 := List.all_eq_true.mp hRoots ⟨0, Nat.sub binit (sumC l), l⟩ (List.mem_filter.mpr ⟨List.mem_map.mpr ⟨l, hl_root, rfl⟩, keep⟩)
+  change !noptF M target ngoal m60 guard K 0 (binit - sumC l) l = true at h2
+  rw [h1] at h2; exact Bool.noConfusion h2
+
+structure BankNode where
+  mask : ℕ
+  bound : ℕ
+  target : ℕ
+  neg : ℕ
+  pairsMask : ℕ
+  guard : ℕ
+  init : ℕ
+  lanes : List (ℕ × ℕ)
+  words : List W
+
+def bankWords (bank : List ℕ) (M : ℕ) (lanes : List (ℕ × ℕ)) : List W :=
+  let pairs := mkPairs M (TARGET_FULL &&& M) (List.range NM)
+  let xs := (bank.map (· &&& M)).filter (fun w => !Nat.beq w 0 && !Nat.beq w M)
+  (dedupNat xs []).map (mkW pairs lanes)
+
+def bankOK (raw : List ℕ) (d : BankNode) : Bool :=
+  rawMeta raw d.mask d.target d.neg d.pairsMask d.guard d.init d.bound d.lanes d.words &&
+  ((d.words.sublists.filter (okRoot d.pairsMask d.guard d.init d.bound)).map
+     (fun l => (⟨0, Nat.sub d.init (sumC l), l⟩ : St))).all
+     (fun s => !noptF d.mask d.target d.neg d.pairsMask d.guard d.bound s.ls s.pz s.ws)
+
+theorem bankOK_sound {raw : List ℕ} {d : BankNode} (ok : bankOK raw d = true)
+    (deps : ∀ p ∈ d.lanes, rawRefute raw p.1 (p.2-1)) : rawRefute raw d.mask d.bound := by
+  have good := Bool.and_eq_true_iff.mp ok
+  exact prove_raw good.1 deps good.2
+
+theorem raw_shrink {xs ys : List ℕ} {M k b : ℕ} (h : rawRefute ys M b)
+    (incl : rawAv xs M ⊆ rawAv ys M) (le : k ≤ b) : rawRefute xs M k :=
+  fun v => h (build_mono (build_subset v incl) le)
+def rb0 : List ℕ := [992, 31744, 1015808, 1082400, 2164800, 4329600, 8659200]
+def rb1 : List ℕ := [992, 31744, 32505856, 1082400, 2164800, 4329600, 8659200]
+def rb2 : List ℕ := [992, 1015808, 32505856, 1082400, 2164800, 4329600, 8659200]
+def rb3 : List ℕ := [31744, 1015808, 32505856, 1082400, 2164800, 4329600, 8659200]
+def rb4 : List ℕ := [992, 31744, 1015808, 32505856, 1082400, 2164800, 4329600, 8659200]
+def rb5 : List ℕ := [992, 31744, 1015808, 1082400, 2164800, 4329600, 17318400]
+def rb6 : List ℕ := [992, 31744, 32505856, 1082400, 2164800, 4329600, 17318400]
+def rb7 : List ℕ := [992, 1015808, 32505856, 1082400, 2164800, 4329600, 17318400]
+def rb8 : List ℕ := [31744, 1015808, 32505856, 1082400, 2164800, 4329600, 17318400]
+def rb10 : List ℕ := [992, 31744, 1015808, 1082400, 2164800, 8659200, 17318400]
+def rb11 : List ℕ := [992, 31744, 32505856, 1082400, 2164800, 8659200, 17318400]
+def rb12 : List ℕ := [992, 1015808, 32505856, 1082400, 2164800, 8659200, 17318400]
+def rb13 : List ℕ := [31744, 1015808, 32505856, 1082400, 2164800, 8659200, 17318400]
+def rb14 : List ℕ := [992, 31744, 1015808, 32505856, 1082400, 2164800, 8659200, 17318400]
+def rb15 : List ℕ := [992, 31744, 1015808, 1082400, 4329600, 8659200, 17318400]
+def rb16 : List ℕ := [992, 31744, 32505856, 1082400, 4329600, 8659200, 17318400]
+def rb17 : List ℕ := [992, 1015808, 32505856, 1082400, 4329600, 8659200, 17318400]
+def rb18 : List ℕ := [31744, 1015808, 32505856, 1082400, 4329600, 8659200, 17318400]
+def rb19 : List ℕ := [992, 31744, 1015808, 32505856, 1082400, 4329600, 8659200, 17318400]
+def rb20 : List ℕ := [992, 31744, 1015808, 2164800, 4329600, 8659200, 17318400]
+def rb21 : List ℕ := [992, 31744, 32505856, 2164800, 4329600, 8659200, 17318400]
+def rb22 : List ℕ := [992, 1015808, 32505856, 2164800, 4329600, 8659200, 17318400]
+def rb23 : List ℕ := [31744, 1015808, 32505856, 2164800, 4329600, 8659200, 17318400]
+def rb24 : List ℕ := [992, 31744, 1015808, 32505856, 2164800, 4329600, 8659200, 17318400]
+def rb25 : List ℕ := [992, 31744, 1015808, 1082400, 2164800, 4329600, 8659200, 17318400]
+def rb26 : List ℕ := [992, 31744, 32505856, 1082400, 2164800, 4329600, 8659200, 17318400]
+def rb27 : List ℕ := [992, 1015808, 32505856, 1082400, 2164800, 4329600, 8659200, 17318400]
+def rb28 : List ℕ := [31744, 1015808, 32505856, 1082400, 2164800, 4329600, 8659200, 17318400]
+theorem nextChunk {β : Type} {l : List β} {f : β → Bool} {s : ℕ} (n : ℕ)
+    (h : ((l.drop s).take n).all f = true) (tail : (l.drop (s+n)).all f = true) :
+    (l.drop s).all f = true := all_next l f s n h tail
+
+def bankData (raw : List ℕ) (M K : ℕ) (lanes : List (ℕ × ℕ)) (precomputed : List W) : BankNode :=
+  let t := TARGET_FULL &&& M
+  let p := mkPairs M t (List.range NM)
+  let words := if precomputed.isEmpty then bankWords raw M lanes else precomputed
+  ⟨M, K, t, M ^^^ t, 2 ^ p.length - 1, packedGuard lanes.length, packedBInit K lanes, lanes, words⟩
+
+theorem check_bank {raw : List ℕ} {M K : ℕ} (lanes : List (ℕ × ℕ)) (words : List W)
+    (h : bankOK raw (bankData raw M K lanes words) = true)
+    (deps : ∀ p ∈ lanes, rawRefute raw p.1 (p.2-1)) : rawRefute raw M K :=
+  bankOK_sound h deps
+
+theorem check_regular {M K : ℕ} (lanes : List (ℕ × ℕ)) (words : List W)
+    (h : bankOK INP_ALL (bankData INP_ALL M K lanes words) = true)
+    (deps : ∀ p ∈ lanes, SubRefute p.1 (p.2-1)) : SubRefute M K :=
+  check_bank lanes words h deps
+
+theorem inferred_bank {raw : List ℕ} {M K : ℕ} (lanes : List (ℕ × ℕ)) (words : List W)
+    (deps : ∀ p ∈ lanes, rawRefute raw p.1 (p.2-1))
+    (checked : bankOK raw (bankData raw M K lanes words) = true := by decide +kernel) :
+    rawRefute raw M K := check_bank lanes words checked deps
+
+theorem from_global {raw : List ℕ} {M k : ℕ} (h : SubRefute M k)
+    (sub : rawAv raw M ⊆ avM M := by decide +kernel) : rawRefute raw M k :=
+  raw_of_lower sub h
+
+theorem from_bank {xs ys : List ℕ} {M k b : ℕ} (h : rawRefute ys M b)
+    (sub : rawAv xs M ⊆ rawAv ys M := by decide +kernel) (le : k ≤ b := by decide) :
+    rawRefute xs M k := raw_shrink h sub le
+
+theorem empty_bank {raw : List ℕ} {M K : ℕ}
+    (checked : bankOK raw (bankData raw M K [] []) = true := by decide +kernel) :
+    rawRefute raw M K := check_bank [] [] checked ball_nil
+def bankStates (d : BankNode) : List St :=
+  (d.words.sublists.filter (okRoot d.pairsMask d.guard d.init d.bound)).map
+    (fun l => ⟨0, Nat.sub d.init (sumC l), l⟩)
+
+def bankSearch (d : BankNode) (s : St) : Bool :=
+  !noptF d.mask d.target d.neg d.pairsMask d.guard d.bound s.ls s.pz s.ws
+
+theorem bank_parts {raw : List ℕ} (d : BankNode)
+    (deps : ∀ p ∈ d.lanes, rawRefute raw p.1 (p.2-1))
+    (roots : (bankStates d).all (bankSearch d) = true)
+    (dataOK : rawMeta raw d.mask d.target d.neg d.pairsMask d.guard d.init d.bound d.lanes d.words = true := by decide +kernel) :
+    rawRefute raw d.mask d.bound := prove_raw dataOK deps roots
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : SubRefute 879424 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : SubRefute 913248 6 := check_regular [(879424,6)] [] (by decide +kernel) (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower2 : SubRefute 26240800 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower3 : SubRefute 28340064 6 := check_regular [(26240800,6)] [] (by decide +kernel) (ball_cons lower2 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower4 : SubRefute 20546144 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower5 : SubRefute 27034400 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower6 : SubRefute 29197152 6 := check_regular [(20546144,6), (27034400,6)] [] (by decide +kernel) (ball_cons lower4 (ball_cons lower5 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower7 : SubRefute 28115776 5 := check_regular [] [] (by decide +kernel) ball_nil
+def iw8 : List W := [
+  ⟨0x360, 0x3ffff, 0x41041041041041, 0x3efbe, 0x4104104107efbe, 0x0, 0x0, 0x0⟩,
+  ⟨0x6c00, 0xffffc0000, 0x82082082082082, 0xf7df40000, 0x82082f7df42082, 0x41040001000, 0x0, 0x41040001000⟩,
+  ⟨0xd8000, 0xfff000000000, 0x30c30c30c30c30c, 0xcf3000000000, 0x30ccf330c30c30c, 0x1000040, 0x0, 0x1000040⟩,
+  ⟨0x1b00000, 0xfff000000000000, 0xc30c30c30c30c30, 0x3cf000000000000, 0x3cfc30c30c30c30, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x108420, 0x3f000fc003f, 0x410410410410410, 0x2f000bc002f, 0x41042f410bd042f, 0x40000040000, 0x0, 0x40000040000⟩,
+  ⟨0x210840, 0x3f00003f000fc0, 0x104104104104104, 0x3b00003b000ec0, 0x13b10413b104ec4, 0x1001000000, 0x0, 0x1001000000⟩,
+  ⟨0x842100, 0x3f000, 0xaaaaaaaaaaaaaaa, 0x15000, 0xaaaaaaaaaa95aaa, 0x40000000, 0x0, 0x40000000⟩,
+  ⟨0x1084200, 0xfc0fc0fc0000000, 0x41041041041041, 0xf80f80f80000000, 0xf81f81f81041041, 0x0, 0x0, 0x0⟩]
+abbrev search8 (s : St) : Bool := !noptF 29224800 19451232 9773568 0xfffffffffffffff 0x820820820820 8 s.ls s.pz s.ws
+abbrev states8 : List St := (iw8.sublists.filter (okRoot 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8)).map (fun l => ⟨0, Nat.sub 0x8a28a28a1861 (sumC l), l⟩)
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma metadata8 : checkNode 29224800 19451232 9773568 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8 [(913248,7), (28340064,7), (29197152,7), (879424,6), (26240800,6), (20546144,6), (27034400,6), (28115776,6)] iw8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_0 : ((states8.drop 0).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_3 : ((states8.drop 3).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_6 : ((states8.drop 6).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_9 : ((states8.drop 9).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_12 : ((states8.drop 12).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_15 : ((states8.drop 15).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_18 : ((states8.drop 18).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_21 : ((states8.drop 21).take 3).all search8 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part8_24 : (states8.drop 24).all search8 = true := by decide +kernel
+lemma closed8 : states8.all search8 = true := by
+  apply all_first states8 search8 3 part8_0
+  apply all_next states8 search8 3 3 part8_3
+  apply all_next states8 search8 6 3 part8_6
+  apply all_next states8 search8 9 3 part8_9
+  apply all_next states8 search8 12 3 part8_12
+  apply all_next states8 search8 15 3 part8_15
+  apply all_next states8 search8 18 3 part8_18
+  apply all_next states8 search8 21 3 part8_21
+  exact part8_24
+lemma lower8 : SubRefute 29224800 8 := prove_submat metadata8 (ball_cons lower1 (ball_cons lower3 (ball_cons lower6 (ball_cons lower0 (ball_cons lower2 (ball_cons lower4 (ball_cons lower5 (ball_cons lower7 ball_nil)))))))) closed8
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower9 : SubRefute 947072 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower10 : SubRefute 980896 6 := check_regular [(947072,6)] [] (by decide +kernel) (ball_cons lower9 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower11 : SubRefute 22042272 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower12 : SubRefute 30439328 6 := check_regular [(22042272,6), (26240800,6)] [] (by decide +kernel) (ball_cons lower11 (ball_cons lower2 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower13 : SubRefute 31359904 6 := check_regular [(27034400,6)] [] (by decide +kernel) (ball_cons lower5 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower14 : SubRefute 29389696 5 := check_regular [] [] (by decide +kernel) ball_nil
+def iw15 : List W := [
+  ⟨0x3a0, 0x3ffff, 0x41041041041041, 0x3efbe, 0x4104104107efbe, 0x0, 0x0, 0x0⟩,
+  ⟨0x7400, 0x3ffc0000, 0x186186186186186, 0x39e40000, 0x1861861b9e46186, 0x40000001000, 0x0, 0x40000001000⟩,
+  ⟨0xe8000, 0xffffc0000000, 0x208208208208208, 0xdf7dc0000000, 0x208df7dc8208208, 0x1041000040, 0x0, 0x1041000040⟩,
+  ⟨0x1d00000, 0xfff000000000000, 0xc30c30c30c30c30, 0x3cf000000000000, 0x3cfc30c30c30c30, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x108420, 0xfc0fc003f, 0x410410410410410, 0xbc0bc002f, 0x410410bd0bd042f, 0x1000040000, 0x0, 0x1000040000⟩,
+  ⟨0x421080, 0x3f03f000000fc0, 0x82082082082082, 0x3d03d000000f40, 0xbd0bd082082f42, 0x40040000000, 0x0, 0x40040000000⟩,
+  ⟨0x842100, 0x3f000, 0xb2cb2cb2cb2cb2c, 0x13000, 0xb2cb2cb2cb13b2c, 0x1000000, 0x0, 0x1000000⟩,
+  ⟨0x1084200, 0xfc0fc003f000000, 0x41041041041041, 0xf80f8003e000000, 0xf81f8107e041041, 0x0, 0x0, 0x0⟩]
+abbrev search15 (s : St) : Bool := !noptF 31389600 21677472 9712128 0xfffffffffffffff 0x820820820820 8 s.ls s.pz s.ws
+abbrev states15 : List St := (iw15.sublists.filter (okRoot 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8)).map (fun l => ⟨0, Nat.sub 0x8a28a28a1861 (sumC l), l⟩)
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma metadata15 : checkNode 31389600 21677472 9712128 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8 [(980896,7), (30439328,7), (31359904,7), (947072,6), (22042272,6), (26240800,6), (29389696,6), (27034400,6)] iw15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_0 : ((states15.drop 0).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_3 : ((states15.drop 3).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_6 : ((states15.drop 6).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_9 : ((states15.drop 9).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_12 : ((states15.drop 12).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_15 : ((states15.drop 15).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_18 : ((states15.drop 18).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_21 : ((states15.drop 21).take 3).all search15 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part15_24 : (states15.drop 24).all search15 = true := by decide +kernel
+lemma closed15 : states15.all search15 = true := by
+  apply all_first states15 search15 3 part15_0
+  apply all_next states15 search15 3 3 part15_3
+  apply all_next states15 search15 6 3 part15_6
+  apply all_next states15 search15 9 3 part15_9
+  apply all_next states15 search15 12 3 part15_12
+  apply all_next states15 search15 15 3 part15_15
+  apply all_next states15 search15 18 3 part15_18
+  apply all_next states15 search15 21 3 part15_21
+  exact part15_24
+lemma lower15 : SubRefute 31389600 8 := prove_submat metadata15 (ball_cons lower10 (ball_cons lower12 (ball_cons lower13 (ball_cons lower9 (ball_cons lower11 (ball_cons lower2 (ball_cons lower14 (ball_cons lower5 ball_nil)))))))) closed15
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower16 : SubRefute 744128 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower17 : SubRefute 1014720 6 := check_regular [(744128,6), (879424,6)] [] (by decide +kernel) (ball_cons lower16 (ball_cons lower0 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower18 : SubRefute 31488960 6 := check_regular [(29389696,6)] [] (by decide +kernel) (ball_cons lower14 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower19 : SubRefute 32441280 6 := check_regular [(28115776,6)] [] (by decide +kernel) (ball_cons lower7 ball_nil)
+def iw20 : List W := [
+  ⟨0x3c0, 0x3ffff, 0x41041041041041, 0x3efbe, 0x4104104107efbe, 0x0, 0x0, 0x0⟩,
+  ⟨0x7800, 0x3ffc0000, 0x186186186186186, 0x39e40000, 0x1861861b9e46186, 0x40000001000, 0x0, 0x40000001000⟩,
+  ⟨0xf0000, 0x3ffc0000000, 0x618618618618618, 0x279c0000000, 0x6186279d8618618, 0x1000000040, 0x0, 0x1000000040⟩,
+  ⟨0x1e00000, 0xffffc0000000000, 0x820820820820820, 0x7df7c0000000000, 0x7df7e0820820820, 0x41040001, 0x0, 0x41040001⟩,
+  ⟨0x210840, 0xfc0000fc003f, 0x208208208208208, 0xdc0000dc0037, 0x208dc8208dc8237, 0x1040000000, 0x0, 0x1040000000⟩,
+  ⟨0x421080, 0x3f000fc0000fc0, 0x82082082082082, 0x3d000f40000f40, 0xbd082f42082f42, 0x40001000000, 0x0, 0x40001000000⟩,
+  ⟨0x842100, 0x3f000, 0xd34d34d34d34d34, 0xb000, 0xd34d34d34d0bd34, 0x40000, 0x0, 0x40000⟩,
+  ⟨0x1084200, 0xfc003f03f000000, 0x41041041041041, 0xf8003e03e000000, 0xf8107e07e041041, 0x0, 0x0, 0x0⟩]
+abbrev search20 (s : St) : Bool := !noptF 32472000 23742912 8729088 0xfffffffffffffff 0x820820820820 8 s.ls s.pz s.ws
+abbrev states20 : List St := (iw20.sublists.filter (okRoot 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8)).map (fun l => ⟨0, Nat.sub 0x8a28a28a1861 (sumC l), l⟩)
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma metadata20 : checkNode 32472000 23742912 8729088 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8 [(1014720,7), (31488960,7), (32441280,7), (744128,6), (879424,6), (947072,6), (29389696,6), (28115776,6)] iw20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_0 : ((states20.drop 0).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_3 : ((states20.drop 3).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_6 : ((states20.drop 6).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_9 : ((states20.drop 9).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_12 : ((states20.drop 12).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_15 : ((states20.drop 15).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_18 : ((states20.drop 18).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_21 : ((states20.drop 21).take 3).all search20 = true := by decide +kernel
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma part20_24 : (states20.drop 24).all search20 = true := by decide +kernel
+lemma closed20 : states20.all search20 = true := by
+  apply all_first states20 search20 3 part20_0
+  apply all_next states20 search20 3 3 part20_3
+  apply all_next states20 search20 6 3 part20_6
+  apply all_next states20 search20 9 3 part20_9
+  apply all_next states20 search20 12 3 part20_12
+  apply all_next states20 search20 15 3 part20_15
+  apply all_next states20 search20 18 3 part20_18
+  apply all_next states20 search20 21 3 part20_21
+  exact part20_24
+lemma lower20 : SubRefute 32472000 8 := prove_submat metadata20 (ball_cons lower17 (ball_cons lower18 (ball_cons lower19 (ball_cons lower16 (ball_cons lower0 (ball_cons lower9 (ball_cons lower14 (ball_cons lower7 ball_nil)))))))) closed20
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower21 : SubRefute 7576576 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower22 : SubRefute 16235520 6 := check_regular [(7576576,6)] [] (by decide +kernel) (ball_cons lower21 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower23 : SubRefute 7576800 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower24 : SubRefute 11906400 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower25 : SubRefute 14071200 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower26 : SubRefute 15153600 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower27 : SubRefute 202944 3 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower28 : SubRefute 5248160 3 := check_regular [] [] (by decide +kernel) ball_nil
+def iw29 : List W := [
+  ⟨0x1e0, 0xffffff, 0x0, 0xffffff, 0xffffff, 0x41, 0x0, 0x41⟩,
+  ⟨0x3c00, 0xfff000000, 0xc30c30c30c30c3, 0xf3c000000, 0xc30c3f3c0c30c3, 0x0, 0x0, 0x0⟩,
+  ⟨0x78000, 0xfff000000000, 0x30c30c30c30c30c, 0xcf3000000000, 0x30ccf330c30c30c, 0x40000000000, 0x0, 0x40000000000⟩,
+  ⟨0xf00000, 0xfff000000000000, 0xc30c30c30c30c30, 0x3cf000000000000, 0x3cfc30c30c30c30, 0x1000000000, 0x0, 0x1000000000⟩,
+  ⟨0x108420, 0x3f03f00003f, 0x410410410410410, 0x2f02f00002f, 0x41042f42f41042f, 0x1040000000, 0x0, 0x1040000000⟩,
+  ⟨0x210840, 0x3f000fc0000fc0, 0x104104104104104, 0x3b000ec0000ec0, 0x13b104ec4104ec4, 0x40001000000, 0x0, 0x40001000000⟩,
+  ⟨0x421080, 0xfc0fc000003f000, 0x41041041041041, 0xf80f8000003e000, 0xf81f8104107e041, 0x40000, 0x0, 0x40000⟩,
+  ⟨0x842100, 0xfc0000, 0xaaaaaaaaaaaaaaa, 0x540000, 0xaaaaaaaaa56aaaa, 0x41000001040, 0x0, 0x41000001040⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower29 : SubRefute 16236000 7 := check_regular [(16235520,7), (7576576,6), (7576800,6), (11906400,6), (14071200,6), (15153600,6), (202944,4), (5248160,4)] iw29 (by decide +kernel) (ball_cons lower22 (ball_cons lower21 (ball_cons lower23 (ball_cons lower24 (ball_cons lower25 (ball_cons lower26 (ball_cons lower27 (ball_cons lower28 ball_nil))))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower30 : SubRefute 24895200 7 := check_regular [(744128,6), (22042272,6), (20546144,6)] [] (by decide +kernel) (ball_cons lower16 (ball_cons lower11 (ball_cons lower4 ball_nil)))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower31 : SubRefute 1048544 7 := check_regular [(913248,7), (744128,6)] [] (by decide +kernel) (ball_cons lower1 (ball_cons lower16 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower32 : SubRefute 32538592 7 := check_regular [(28340064,7), (22042272,6)] [] (by decide +kernel) (ball_cons lower3 (ball_cons lower11 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower33 : SubRefute 33522656 7 := check_regular [(31359904,7), (20546144,6)] [] (by decide +kernel) (ball_cons lower13 (ball_cons lower4 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower34 : SubRefute 33553408 6 := check_regular [(7576576,6)] [] (by decide +kernel) (ball_cons lower21 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower35 : SubRefute 20565600 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower36 : SubRefute 22730400 5 := check_regular [] [] (by decide +kernel) ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower37 : SubRefute 27060000 5 := check_regular [] [] (by decide +kernel) ball_nil
+def iw38 : List W := [
+  ⟨0x3e0, 0xfffffff, 0x1020408102040810204081, 0xfdfbf7e, 0x102040810204081fdfbf7e, 0x1040000000000000040000000000000000000000000, 0x0, 0x1040000000000000040000000000000000000000000⟩,
+  ⟨0x7c00, 0x1fffff0000000, 0x60c183060c183060c18306, 0x1e7cf90000000, 0x60c183060de7cf90c18306, 0x1041000000000001041000000000040000000000, 0x0, 0x1041000000000001041000000000040000000000⟩,
+  ⟨0xf8000, 0x3ffffe000000000000, 0x183060c183060c183060c18, 0x33e7ce000000000000, 0x1830633e7ce60c183060c18, 0x41040000000000041040000001000000000, 0x0, 0x41040000000000041040000001000000000⟩,
+  ⟨0x1f00000, 0x7ffffc00000000000000000, 0x60c183060c183060c183060, 0x1f3e7c00000000000000000, 0x1f3e7f060c183060c183060, 0x1041000000000001041000040000000, 0x0, 0x1041000000000001041000040000000⟩,
+  ⟨0x108420, 0xfe0007f000007f, 0x20408102040810204081020, 0xbe0005f000005f, 0x204081020be8105f408105f, 0x40000000000001000040001041001000040001000000000001000, 0x0, 0x40000000000001000040001041001000040001000000000001000⟩,
+  ⟨0x210840, 0x1fc0000003f800003f80, 0x8102040810204081020408, 0x1dc0000003b800003b80, 0x811dc4081023b881023b88, 0x1041000000000040041041000000040001000040000000000040, 0x0, 0x1041000000000040041041000000040001000040000000000040⟩,
+  ⟨0x421080, 0xfe0007f000000001fc000, 0x2040810204081020408102, 0xfa0007d000000001f4000, 0x2fa0817d040810205f4102, 0x1000041000001041001000040000001000040001000000000001, 0x0, 0x1000041000001041001000040000001000040001000000000001⟩,
+  ⟨0x842100, 0xfe00000, 0x54a952a54a952a54a952a54, 0x5600000, 0x54a952a54a952a545752a54, 0x40040040040001000040001000000000000000000001000000, 0x0, 0x40040040040001000040001000000000000000000001000000⟩,
+  ⟨0x1084200, 0x7f0003f8001fc0000000000, 0x1020408102040810204081, 0x7e0003f0001f80000000000, 0x7e0207f0103f80810204081, 0x40001001040040000000000000040000000000000000000040000, 0x0, 0x40001001040040000000000000040000000000000000000040000⟩]
+abbrev search38 (s : St) : Bool := !noptF 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10 s.ls s.pz s.ws
+abbrev states38 : List St := (iw38.sublists.filter (okRoot 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 10)).map (fun l => ⟨0, Nat.sub 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 (sumC l), l⟩)
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma metadata38 : checkNode 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 10 [(29224800,9), (31389600,9), (32472000,9), (16236000,8), (24895200,8), (1048544,8), (32538592,8), (33522656,8), (913248,7), (980896,7), (1014720,7), (28340064,7), (30439328,7), (31488960,7), (29197152,7), (31359904,7), (32441280,7), (16235520,7), (744128,6), (879424,6), (947072,6), (22042272,6), (26240800,6), (29389696,6), (20546144,6), (27034400,6), (28115776,6), (7576576,6), (33553408,7), (7576800,6), (11906400,6), (20565600,6), (14071200,6), (22730400,6), (27060000,6), (15153600,6)] iw38 = true := by decide +kernel
+def root38_9 : List St := (states38.drop 9).take 1
+def kids38_9 := (root38_9).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
+def root38_29 : List St := (states38.drop 29).take 1
+def kids38_29 := (root38_29).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
+abbrev smallSearch38 (s : St) := !noptF 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma children38_9 : kids38_9.all smallSearch38 = true := by
+  apply all_first kids38_9 smallSearch38 2 (by decide +kernel)
+  iterate 18 apply nextChunk 2 (by decide +kernel)
+  exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma part38_9 : (root38_9).all search38 = true :=
+  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_9) (by decide +kernel) children38_9
+
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma children38_29 : kids38_29.all smallSearch38 = true := by
+  apply all_first kids38_29 smallSearch38 2 (by decide +kernel)
+  iterate 36 apply nextChunk 2 (by decide +kernel)
+  exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma part38_29 : (root38_29).all search38 = true :=
+  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_29) (by decide +kernel) children38_29
+
+set_option maxRecDepth 180000 in
+lemma hb0 : rawRefute rb0 17826336 3 := empty_bank
+def hw1 : List W := [
+  ⟨0x260, 0x3f, 0x9249, 0x36, 0x9276, 0x0, 0x0, 0x0⟩,
+  ⟨0x98000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0x108020, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
+  ⟨0x210040, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb1 : rawRefute rb0 20546144 7 := inferred_bank [(17826336,4)] hw1 (ball_cons hb0 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb2 : rawRefute rb1 590400 3 := empty_bank
+def hw3 : List W := [
+  ⟨0x2c0, 0x3f, 0x9249, 0x36, 0x9276, 0x0, 0x0, 0x0⟩,
+  ⟨0x5800, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0x10840, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
+  ⟨0x21080, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb3 : rawRefute rb1 744128 7 := inferred_bank [(590400,4)] hw3 (ball_cons hb2 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb4 : rawRefute rb2 21120 3 := empty_bank
+def hw5 : List W := [
+  ⟨0x2c0, 0x3f, 0x9249, 0x36, 0x9276, 0x0, 0x0, 0x0⟩,
+  ⟨0xb0000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x1, 0x0, 0x1⟩,
+  ⟨0x10840, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x1, 0x0, 0x1⟩,
+  ⟨0x21080, 0x7038, 0x12492, 0x5028, 0x154aa, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb5 : rawRefute rb2 744128 7 := inferred_bank [(21120,4)] hw5 (ball_cons hb4 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb6 : rawRefute rb3 25344 3 := empty_bank
+def hw7 : List W := [
+  ⟨0x6800, 0xff00, 0x22222, 0xdd00, 0x2dd22, 0x0, 0x0, 0x0⟩,
+  ⟨0xd0000, 0xf0000, 0xccccc, 0x30000, 0x3cccc, 0x1, 0x0, 0x1⟩,
+  ⟨0x10840, 0xf0f, 0x44444, 0xb0b, 0x44b4b, 0x1, 0x0, 0x1⟩,
+  ⟨0x42100, 0xf0, 0xaaaaa, 0x50, 0xaaa5a, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb7 : rawRefute rb3 879424 7 := inferred_bank [(25344,4)] hw7 (ball_cons hb6 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb8 : rawRefute rb4 608832 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb9 : rawRefute rb4 879424 6 := inferred_bank [(608832,5)] [] (ball_cons hb8 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb10 : rawRefute rb4 676480 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb11 : rawRefute rb4 947072 6 := inferred_bank [(676480,5)] [] (ball_cons hb10 ball_nil)
+def hw12 : List W := [
+  ⟨0x3c0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x7800, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x0, 0x0, 0x0⟩,
+  ⟨0xf0000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x0, 0x0, 0x0⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x40, 0x0, 0x40⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x1, 0x0, 0x1⟩,
+  ⟨0x42100, 0x7c00, 0x5294a5294, 0x2c00, 0x5294a2e94, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb12 : rawRefute rb4 1014720 8 := inferred_bank [(879424,7), (947072,7)] hw12 (ball_cons hb9 (ball_cons hb11 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb13 : rawRefute rb5 3244032 3 := empty_bank
+def hw14 : List W := [
+  ⟨0x3c00, 0xfff, 0xc30c30c3, 0xf3c, 0xc30c3f3c, 0x1, 0x0, 0x1⟩,
+  ⟨0x78000, 0xfff000, 0x30c30c30c, 0xcf3000, 0x30ccf330c, 0x0, 0x0, 0x0⟩,
+  ⟨0x108400, 0x3f03f, 0x410410410, 0x2f02f, 0x41042f42f, 0x0, 0x0, 0x0⟩,
+  ⟨0x210800, 0x3f000fc0, 0x104104104, 0x3b000ec0, 0x13b104ec4, 0x0, 0x0, 0x0⟩,
+  ⟨0x421000, 0xfc0fc0000, 0x41041041, 0xf80f80000, 0xf81f81041, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb14 : rawRefute rb5 16235520 7 := inferred_bank [(3244032,4)] hw14 (ball_cons hb13 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb15 : rawRefute rb5 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb16 : rawRefute rb5 17826336 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb17 : rawRefute rb5 24141536 6 := inferred_bank [(7347200,5), (17826336,4)] [] (ball_cons hb15 (ball_cons hb16 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb18 : rawRefute rb5 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb19 : rawRefute rb5 24871648 6 := inferred_bank [(7569408,5), (17826336,4)] [] (ball_cons hb18 (ball_cons hb16 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb20 : rawRefute rb5 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb21 : rawRefute rb5 24894464 6 := inferred_bank [(7347200,5), (20545536,5)] [] (ball_cons hb15 (ball_cons hb20 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb22 : rawRefute rb5 7576800 6 := inferred_bank [(7347200,5)] [] (ball_cons hb15 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb23 : rawRefute rb5 19923552 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb24 : rawRefute rb5 20565600 6 := inferred_bank [(19923552,5)] [] (ball_cons hb23 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb25 : rawRefute rb5 22020768 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb26 : rawRefute rb5 22730400 6 := inferred_bank [(22020768,5)] [] (ball_cons hb25 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb27 : rawRefute rb5 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb28 : rawRefute rb5 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb29 : rawRefute rb5 19943008 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb30 : rawRefute rb5 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb31 : rawRefute rb5 22708896 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb32 : rawRefute rb5 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb33 : rawRefute rb5 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb34 : rawRefute rb5 3247200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb35 : rawRefute rb5 5412000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb36 : rawRefute rb5 18400800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb37 : rawRefute rb5 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb38 : rawRefute rb5 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb39 : rawRefute rb5 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb40 : rawRefute rb5 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb41 : rawRefute rb5 17843744 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb42 : rawRefute rb5 18383392 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb43 : rawRefute rb5 5248000 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb44 : rawRefute rb5 24117984 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb45 : rawRefute rb5 24140800 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb46 : rawRefute rb5 24870912 4 := empty_bank
+def hw47 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x41000041000040040000001001001041000040001000000001000, 0x0, 0x41000041000040040000001001001041000040001000000001000⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x40041001040000001000000041041000040001000040000000040, 0x0, 0x40041001040000001000000041041000040001000040000000040⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x1041040001001000000001040040040001000040001000000001, 0x0, 0x1041040001001000000001040040040001000040001000000001⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x0, 0x0, 0x0⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x1040041041000041001040000001041000000000040000000, 0x0, 0x1040041041000041001040000001041000000000040000000⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x1001041000041040040001040000000041040000001000000, 0x0, 0x1001041000041040040001040000000041040000001000000⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x41000041041001040000001040000000001041000040000, 0x0, 0x41000041041001040000001040000000001041000040000⟩]
+def hd47 := bankData rb5 24895200 9 [(24141536,7), (24871648,7), (24894464,7), (7576800,7), (20565600,7), (22730400,7), (7347424,6), (7569632,6), (7576576,6), (19943008,6), (20546144,6), (20564992,6), (22042272,6), (22708896,6), (22729728,6), (7347200,5), (7569408,5), (19923552,5), (20545536,5), (22020768,5), (22041600,5), (3247200,6), (5412000,6), (18400800,6), (3244128,5), (3247104,5), (5248160,5), (5411840,5), (17843744,5), (18383392,5), (3244032,4), (5248000,4), (17826336,4), (24117984,5), (24140800,5), (24870912,5)] hw47
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb47 : rawRefute rb5 24895200 9 := by
+  refine bank_parts hd47 ?_ ?_
+  · exact (ball_cons hb17 (ball_cons hb19 (ball_cons hb21 (ball_cons hb22 (ball_cons hb24 (ball_cons hb26 (ball_cons hb27 (ball_cons hb28 (ball_cons (from_global lower21) (ball_cons hb29 (ball_cons (from_global lower4) (ball_cons hb30 (ball_cons (from_global lower11) (ball_cons hb31 (ball_cons hb32 (ball_cons hb15 (ball_cons hb18 (ball_cons hb23 (ball_cons hb20 (ball_cons hb25 (ball_cons hb33 (ball_cons hb34 (ball_cons hb35 (ball_cons hb36 (ball_cons hb37 (ball_cons hb38 (ball_cons hb39 (ball_cons hb40 (ball_cons hb41 (ball_cons hb42 (ball_cons hb13 (ball_cons hb43 (ball_cons hb16 (ball_cons hb44 (ball_cons hb45 (ball_cons hb46 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd47) (bankSearch hd47) 1 (by decide +kernel)
+    apply all_next (bankStates hd47) (bankSearch hd47) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd47) (bankSearch hd47) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd47) (bankSearch hd47) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+lemma hb48 : rawRefute rb6 26400 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb49 : rawRefute rb6 29361024 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb50 : rawRefute rb5 25344 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb51 : rawRefute rb6 25166592 3 := empty_bank
+def hw52 : List W := [
+  ⟨0x3a0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x7400, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40040000, 0x0, 0x40040000⟩,
+  ⟨0x1d00000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x1001000, 0x0, 0x1001000⟩,
+  ⟨0x100420, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41040040, 0x0, 0x41040040⟩,
+  ⟨0x401080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41001001, 0x0, 0x41001001⟩,
+  ⟨0x1004200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb52 : rawRefute rb6 30439328 7 := by
+  apply check_bank [(26240800,6), (29389696,6), (26400,5), (29361024,5), (25344,4), (25166592,4)] hw52 (by decide +kernel)
+  exact (ball_cons (from_global lower2) (ball_cons (from_global lower14) (ball_cons hb48 (ball_cons hb49 (ball_cons (from_bank hb50) (ball_cons hb51 ball_nil))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb53 : rawRefute rb6 32538592 8 := inferred_bank [(30439328,8)] [] (ball_cons hb52 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb54 : rawRefute rb7 820000 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb55 : rawRefute rb7 27263808 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb56 : rawRefute rb5 787200 3 := empty_bank
+def hw57 : List W := [
+  ⟨0x360, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0xd8000, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40040000, 0x0, 0x40040000⟩,
+  ⟨0x1b00000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x1001000, 0x0, 0x1001000⟩,
+  ⟨0x108020, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41040040, 0x0, 0x41040040⟩,
+  ⟨0x210040, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41001001, 0x0, 0x41001001⟩,
+  ⟨0x1080200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb57 : rawRefute rb7 29197152 7 := by
+  apply check_bank [(27034400,6), (28115776,6), (820000,5), (27263808,5), (787200,4), (25166592,4)] hw57 (by decide +kernel)
+  exact (ball_cons (from_global lower5) (ball_cons (from_global lower7) (ball_cons hb54 (ball_cons hb55 (ball_cons (from_bank hb56) (ball_cons (from_bank hb51) ball_nil))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb58 : rawRefute rb7 33522656 8 := inferred_bank [(29197152,8)] [] (ball_cons hb57 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb59 : rawRefute rb5 33553408 8 := inferred_bank [(16235520,8)] [] (ball_cons hb14 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb60 : rawRefute rb5 16236000 8 := inferred_bank [(16235520,8)] [] (ball_cons hb14 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb61 : rawRefute rb5 25166592 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb62 : rawRefute rb5 27263808 4 := empty_bank
+def hw63 : List W := [
+  ⟨0x360, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0xd8000, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x108020, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41001, 0x0, 0x41001⟩,
+  ⟨0x210040, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41, 0x0, 0x41⟩,
+  ⟨0x1080200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb63 : rawRefute rb5 29197152 7 := by
+  apply check_bank [(25166592,4), (27034400,6), (28115776,6), (27263808,5)] hw63 (by decide +kernel)
+  exact (ball_cons hb61 (ball_cons (from_global lower5) (ball_cons (from_global lower7) (ball_cons hb62 ball_nil))))
+set_option maxRecDepth 180000 in
+lemma hb64 : rawRefute rb5 29361024 4 := empty_bank
+def hw65 : List W := [
+  ⟨0x3a0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x7400, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x100420, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41001, 0x0, 0x41001⟩,
+  ⟨0x401080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41, 0x0, 0x41⟩,
+  ⟨0x1004200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb65 : rawRefute rb5 30439328 7 := by
+  apply check_bank [(25166592,4), (26240800,6), (29389696,6), (29361024,5)] hw65 (by decide +kernel)
+  exact (ball_cons hb61 (ball_cons (from_global lower2) (ball_cons (from_global lower14) (ball_cons hb64 ball_nil))))
+set_option maxRecDepth 180000 in
+lemma hb66 : rawRefute rb5 27456 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb67 : rawRefute rb5 918400 4 := empty_bank
+def hw68 : List W := [
+  ⟨0x3c0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x7800, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40040000, 0x0, 0x40040000⟩,
+  ⟨0xf0000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x1001000, 0x0, 0x1001000⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41040040, 0x0, 0x41040040⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41001001, 0x0, 0x41001001⟩,
+  ⟨0x84200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb68 : rawRefute rb5 1014720 7 := by
+  apply check_bank [(879424,6), (947072,6), (27456,5), (918400,5), (25344,4), (787200,4)] hw68 (by decide +kernel)
+  exact (ball_cons (from_global lower0) (ball_cons (from_global lower9) (ball_cons hb66 (ball_cons hb67 (ball_cons hb50 (ball_cons hb56 ball_nil))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb69 : rawRefute rb5 1048544 8 := inferred_bank [(1014720,8)] [] (ball_cons hb68 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb70 : rawRefute rb5 27060000 6 := inferred_bank [(25166592,4)] [] (ball_cons hb61 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb71 : rawRefute rb5 31458240 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb72 : rawRefute rb5 28512 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb73 : rawRefute rb5 951200 5 := empty_bank
+def hw74 : List W := [
+  ⟨0x3e0, 0xfffffff, 0x1020408102040810204081, 0xfdfbf7e, 0x102040810204081fdfbf7e, 0x40000000000000000000000000000000000000000001000001, 0x0, 0x40000000000000000000000000000000000000000001000001⟩,
+  ⟨0x7c00, 0x1fffff0000000, 0x60c183060c183060c18306, 0x1e7cf90000000, 0x60c183060de7cf90c18306, 0x40001000000000041040041001040040000000040000000040000, 0x0, 0x40001000000000041040041001040040000000040000000040000⟩,
+  ⟨0xf8000, 0x3ffffe000000000000, 0x183060c183060c183060c18, 0x33e7ce000000000000, 0x1830633e7ce60c183060c18, 0x1000040000000041041000041001001000001000000000001000, 0x0, 0x1000040000000041041000041001001000001000000000001000⟩,
+  ⟨0x108420, 0xfe0007f000007f, 0x20408102040810204081020, 0xbe0005f000005f, 0x204081020be8105f408105f, 0x41041040001041000001000001000000000000, 0x0, 0x41041040001041000001000001000000000000⟩,
+  ⟨0x210840, 0x1fc0000003f800003f80, 0x8102040810204081020408, 0x1dc0000003b800003b80, 0x811dc4081023b881023b88, 0x40000001000040041001001040000040040001000040000000000, 0x0, 0x40000001000040041001001040000040040001000040000000000⟩,
+  ⟨0x421080, 0xfe0007f000000001fc000, 0x2040810204081020408102, 0xfa0007d000000001f4000, 0x2fa0817d040810205f4102, 0x1000000040001040040041040000001040000040001000000000, 0x0, 0x1000000040001040040041040000001040000040001000000000⟩,
+  ⟨0x1084200, 0x7f0003f8001fc0000000000, 0x1020408102040810204081, 0x7e0003f0001f80000000000, 0x7e0207f0103f80810204081, 0x1000000000000000000000000000000000040000001, 0x0, 0x1000000000000000000000000000000000040000001⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb74 : rawRefute rb5 33554400 10 := by
+  apply check_bank [(16235520,8), (24895200,10), (32538592,9), (33522656,9), (33553408,9), (16236000,9), (29224800,9), (31389600,9), (32472000,9), (29197152,8), (30439328,8), (1048544,9), (1014720,8), (27060000,7), (28340064,7), (31359904,7), (31488960,7), (32441280,7), (31458240,6), (26240800,6), (27034400,6), (28115776,6), (29389696,6), (27263808,5), (29361024,5), (25166592,4), (913248,7), (980896,7), (7576800,7), (20565600,7), (22730400,7), (24141536,7), (24871648,7), (24894464,7), (28512,6), (951200,6)] hw74 (by decide +kernel)
+  exact (ball_cons hb14 (ball_cons hb47 (ball_cons (from_bank hb53) (ball_cons (from_bank hb58) (ball_cons hb59 (ball_cons hb60 (ball_cons (from_global lower8) (ball_cons (from_global lower15) (ball_cons (from_global lower20) (ball_cons hb63 (ball_cons hb65 (ball_cons hb69 (ball_cons hb68 (ball_cons hb70 (ball_cons (from_global lower3) (ball_cons (from_global lower13) (ball_cons (from_global lower18) (ball_cons (from_global lower19) (ball_cons hb71 (ball_cons (from_global lower2) (ball_cons (from_global lower5) (ball_cons (from_global lower7) (ball_cons (from_global lower14) (ball_cons hb62 (ball_cons hb64 (ball_cons hb61 (ball_cons (from_global lower1) (ball_cons (from_global lower10) (ball_cons hb22 (ball_cons hb24 (ball_cons hb26 (ball_cons hb17 (ball_cons hb19 (ball_cons hb21 (ball_cons hb72 (ball_cons hb73 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb75 : rawRefute rb6 787200 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb76 : rawRefute rb6 918400 4 := empty_bank
+def hw77 : List W := [
+  ⟨0x3c0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x7800, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x41001, 0x0, 0x41001⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x41, 0x0, 0x41⟩,
+  ⟨0x84200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb77 : rawRefute rb6 1014720 7 := by
+  apply check_bank [(787200,4), (879424,6), (947072,6), (918400,5)] hw77 (by decide +kernel)
+  exact (ball_cons hb75 (ball_cons (from_global lower0) (ball_cons (from_global lower9) (ball_cons hb76 ball_nil))))
+set_option maxRecDepth 180000 in
+lemma hb78 : rawRefute rb6 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb79 : rawRefute rb6 590400 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb80 : rawRefute rb6 777952 6 := inferred_bank [(236544,5), (590400,4)] [] (ball_cons hb78 (ball_cons hb79 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb81 : rawRefute rb6 623200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb82 : rawRefute rb6 721600 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb83 : rawRefute rb6 24871648 6 := inferred_bank [(623200,5), (721600,5)] [] (ball_cons hb81 (ball_cons hb82 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb84 : rawRefute rb6 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb85 : rawRefute rb6 24894464 6 := inferred_bank [(236544,5), (743424,5)] [] (ball_cons hb78 (ball_cons hb84 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb86 : rawRefute rb6 7576800 6 := inferred_bank [(236544,5)] [] (ball_cons hb78 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb87 : rawRefute rb6 20565600 6 := inferred_bank [(623200,5)] [] (ball_cons hb81 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb88 : rawRefute rb6 23812800 6 := inferred_bank [(721600,5)] [] (ball_cons hb82 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb89 : rawRefute rb6 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb90 : rawRefute rb6 642656 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb91 : rawRefute rb6 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb92 : rawRefute rb6 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb93 : rawRefute rb6 23790272 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb94 : rawRefute rb6 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb95 : rawRefute rb6 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb96 : rawRefute rb6 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb97 : rawRefute rb6 3247200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb98 : rawRefute rb6 6494400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb99 : rawRefute rb6 19483200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb100 : rawRefute rb6 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb101 : rawRefute rb6 608832 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb102 : rawRefute rb6 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb103 : rawRefute rb6 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb104 : rawRefute rb6 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb105 : rawRefute rb6 19464768 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb106 : rawRefute rb6 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb107 : rawRefute rb6 3244032 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb108 : rawRefute rb6 754400 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb109 : rawRefute rb6 777216 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb110 : rawRefute rb6 24870912 4 := empty_bank
+def hw111 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x41001001001040000000001041000041001001000000000001000, 0x0, 0x41001001001040000000001041000041001001000000000001000⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x40041040040001000000001040041000040040040000000000040, 0x0, 0x40041040040001000000001040041000040040040000000000040⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x1040041000000041000000001041040000000001041000000001, 0x0, 0x1040041000000041000000001041040000000001041000000001⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x41041000041041000001040001040000001000040000000, 0x0, 0x41041000041041000001040001040000001000040000000⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x0, 0x0, 0x0⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x1040040041040040041000001000001040000040001000000, 0x0, 0x1040040041040040041000001000001040000040001000000⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1001001041001001040040000040000001040001000040000, 0x0, 0x1001001041001001040040000040000001040001000040000⟩]
+def hd111 := bankData rb6 24895200 9 [(777952,7), (24871648,7), (24894464,7), (7576800,7), (20565600,7), (23812800,7), (236768,6), (642656,6), (744128,6), (7569632,6), (7576576,6), (20546144,6), (20564992,6), (23790272,6), (23812096,6), (236544,5), (623200,5), (721600,5), (743424,5), (7569408,5), (20545536,5), (3247200,6), (6494400,6), (19483200,6), (202944,5), (608832,5), (3244128,5), (3247104,5), (6494208,5), (19464768,5), (202752,4), (590400,4), (3244032,4), (754400,5), (777216,5), (24870912,5)] hw111
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb111 : rawRefute rb6 24895200 9 := by
+  refine bank_parts hd111 ?_ ?_
+  · exact (ball_cons hb80 (ball_cons hb83 (ball_cons hb85 (ball_cons hb86 (ball_cons hb87 (ball_cons hb88 (ball_cons hb89 (ball_cons hb90 (ball_cons (from_global lower16) (ball_cons hb91 (ball_cons (from_global lower21) (ball_cons (from_global lower4) (ball_cons hb92 (ball_cons hb93 (ball_cons hb94 (ball_cons hb78 (ball_cons hb81 (ball_cons hb82 (ball_cons hb84 (ball_cons hb95 (ball_cons hb96 (ball_cons hb97 (ball_cons hb98 (ball_cons hb99 (ball_cons hb100 (ball_cons hb101 (ball_cons hb102 (ball_cons hb103 (ball_cons hb104 (ball_cons hb105 (ball_cons hb106 (ball_cons hb79 (ball_cons hb107 (ball_cons hb108 (ball_cons hb109 (ball_cons hb110 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd111) (bankSearch hd111) 1 (by decide +kernel)
+    apply all_next (bankStates hd111) (bankSearch hd111) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd111) (bankSearch hd111) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd111) (bankSearch hd111) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+def hw112 : List W := [
+  ⟨0x3c00, 0xfff, 0xc30c30c3, 0xf3c, 0xc30c3f3c, 0x0, 0x0, 0x0⟩,
+  ⟨0xf00000, 0xfff000000, 0xc30c30c30, 0x3cf000000, 0x3cfc30c30, 0x1, 0x0, 0x1⟩,
+  ⟨0x108400, 0x3f03f, 0x410410410, 0x2f02f, 0x41042f42f, 0x1, 0x0, 0x1⟩,
+  ⟨0x210800, 0x3f000fc0, 0x104104104, 0x3b000ec0, 0x13b104ec4, 0x0, 0x0, 0x0⟩,
+  ⟨0x421000, 0xfc0fc0000, 0x41041041, 0xf80f80000, 0xf81f81041, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb112 : rawRefute rb6 16235520 7 := inferred_bank [(202752,4)] hw112 (ball_cons hb106 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb113 : rawRefute rb6 33553408 8 := inferred_bank [(16235520,8)] [] (ball_cons hb112 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb114 : rawRefute rb6 16236000 8 := inferred_bank [(16235520,8)] [] (ball_cons hb112 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb115 : rawRefute rb6 820000 4 := empty_bank
+def hw116 : List W := [
+  ⟨0x360, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x1b00000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x108020, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x1001, 0x0, 0x1001⟩,
+  ⟨0x210040, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x40041, 0x0, 0x40041⟩,
+  ⟨0x1080200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb116 : rawRefute rb6 29197152 7 := by
+  apply check_bank [(787200,4), (27034400,6), (28115776,6), (820000,5)] hw116 (by decide +kernel)
+  exact (ball_cons hb75 (ball_cons (from_global lower5) (ball_cons (from_global lower7) (ball_cons hb115 ball_nil))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb117 : rawRefute rb6 28142400 6 := inferred_bank [(787200,4)] [] (ball_cons hb75 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb118 : rawRefute rb6 951200 5 := empty_bank
+def hw119 : List W := [
+  ⟨0x3e0, 0xfffffff, 0x1020408102040810204081, 0xfdfbf7e, 0x102040810204081fdfbf7e, 0x40000000000000000000000000000000040000001000000, 0x0, 0x40000000000000000000000000000000040000001000000⟩,
+  ⟨0x7c00, 0x1fffff0000000, 0x60c183060c183060c18306, 0x1e7cf90000000, 0x60c183060de7cf90c18306, 0x1000000041041040001041000000001000000000040000, 0x0, 0x1000000041041040001041000000001000000000040000⟩,
+  ⟨0x1f00000, 0x7ffffc00000000000000000, 0x60c183060c183060c183060, 0x1f3e7c00000000000000000, 0x1f3e7f060c183060c183060, 0x1000000000001041040001041000001040000000000000001001, 0x0, 0x1000000000001041040001041000001040000000000000001001⟩,
+  ⟨0x108420, 0xfe0007f000007f, 0x20408102040810204081020, 0xbe0005f000005f, 0x204081020be8105f408105f, 0x40000040000041001001040040040000000001000000000001, 0x0, 0x40000040000041001001040040040000000001000000000001⟩,
+  ⟨0x210840, 0x1fc0000003f800003f80, 0x8102040810204081020408, 0x1dc0000003b800003b80, 0x811dc4081023b881023b88, 0x41040041001001001001000000040000000000, 0x0, 0x41040041001001001001000000040000000000⟩,
+  ⟨0x421080, 0xfe0007f000000001fc000, 0x2040810204081020408102, 0xfa0007d000000001f4000, 0x2fa0817d040810205f4102, 0x41001000001000040041040040000040040001000001000000000, 0x0, 0x41001000001000040041040040000040040001000001000000000⟩,
+  ⟨0x1084200, 0x7f0003f8001fc0000000000, 0x1020408102040810204081, 0x7e0003f0001f80000000000, 0x7e0207f0103f80810204081, 0x40000000000040000000000000000000000000040000040000000, 0x0, 0x40000000000040000000000000000000000000040000040000000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb119 : rawRefute rb6 33554400 10 := by
+  apply check_bank [(1014720,8), (24895200,10), (1048544,9), (33522656,9), (33553408,9), (16236000,9), (29224800,9), (31389600,9), (32472000,9), (16235520,8), (29197152,8), (32538592,9), (30439328,8), (913248,7), (980896,7), (28142400,7), (31359904,7), (32441280,7), (951200,6), (879424,6), (947072,6), (27034400,6), (28115776,6), (820000,5), (918400,5), (787200,4), (777952,7), (7576800,7), (20565600,7), (23812800,7), (24871648,7), (24894464,7), (28340064,7), (31488960,7), (28512,6), (3247200,6)] hw119 (by decide +kernel)
+  exact (ball_cons hb77 (ball_cons hb111 (ball_cons (from_bank hb69) (ball_cons (from_bank hb58) (ball_cons hb113 (ball_cons hb114 (ball_cons (from_global lower8) (ball_cons (from_global lower15) (ball_cons (from_global lower20) (ball_cons hb112 (ball_cons hb116 (ball_cons hb53 (ball_cons hb52 (ball_cons (from_global lower1) (ball_cons (from_global lower10) (ball_cons hb117 (ball_cons (from_global lower13) (ball_cons (from_global lower19) (ball_cons hb118 (ball_cons (from_global lower0) (ball_cons (from_global lower9) (ball_cons (from_global lower5) (ball_cons (from_global lower7) (ball_cons hb115 (ball_cons hb76 (ball_cons hb75 (ball_cons hb80 (ball_cons hb86 (ball_cons hb87 (ball_cons hb88 (ball_cons hb83 (ball_cons hb85 (ball_cons (from_global lower3) (ball_cons (from_global lower18) (ball_cons (from_bank hb72) (ball_cons hb97 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb120 : rawRefute rb7 25344 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb121 : rawRefute rb7 27456 4 := empty_bank
+def hw122 : List W := [
+  ⟨0x3c0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0xf0000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x1001, 0x0, 0x1001⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x40041, 0x0, 0x40041⟩,
+  ⟨0x84200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb122 : rawRefute rb7 1014720 7 := by
+  apply check_bank [(25344,4), (879424,6), (947072,6), (27456,5)] hw122 (by decide +kernel)
+  exact (ball_cons hb120 (ball_cons (from_global lower0) (ball_cons (from_global lower9) (ball_cons hb121 ball_nil))))
+set_option maxRecDepth 180000 in
+lemma hb123 : rawRefute rb7 22176 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb124 : rawRefute rb7 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb125 : rawRefute rb7 777952 6 := inferred_bank [(22176,5), (202752,4)] [] (ball_cons hb123 (ball_cons hb124 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb126 : rawRefute rb7 23232 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb127 : rawRefute rb7 24141536 6 := inferred_bank [(22176,5), (23232,5)] [] (ball_cons hb123 (ball_cons hb126 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb128 : rawRefute rb7 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb129 : rawRefute rb7 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb130 : rawRefute rb7 24894464 6 := inferred_bank [(236544,5), (743424,5)] [] (ball_cons hb128 (ball_cons hb129 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb131 : rawRefute rb7 7576800 6 := inferred_bank [(236544,5)] [] (ball_cons hb128 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb132 : rawRefute rb7 22730400 6 := inferred_bank [(22176,5)] [] (ball_cons hb123 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb133 : rawRefute rb7 23812800 6 := inferred_bank [(23232,5)] [] (ball_cons hb126 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb134 : rawRefute rb7 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb135 : rawRefute rb7 710304 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb136 : rawRefute rb7 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb137 : rawRefute rb7 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb138 : rawRefute rb7 23091904 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb139 : rawRefute rb7 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb140 : rawRefute rb7 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb141 : rawRefute rb7 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb142 : rawRefute rb7 5412000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb143 : rawRefute rb7 6494400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb144 : rawRefute rb7 21648000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb145 : rawRefute rb7 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb146 : rawRefute rb7 676480 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb147 : rawRefute rb7 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb148 : rawRefute rb7 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb149 : rawRefute rb7 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb150 : rawRefute rb7 20992640 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb151 : rawRefute rb7 21120 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb152 : rawRefute rb7 5248000 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb153 : rawRefute rb7 24288 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb154 : rawRefute rb7 777216 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb155 : rawRefute rb7 24140800 4 := empty_bank
+def hw156 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x41001040001040000000001041040001001001000000000001000, 0x0, 0x41001040001040000000001041040001001001000000000001000⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x40041001040001000000001040001040040040040000000000040, 0x0, 0x40041001040001000000001040001040040040040000000000040⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x1040041000000041000000001041040000000001041000000001, 0x0, 0x1040041000000041000000001041040000000001041000000001⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x41041000041041000001001001040000001000040000000, 0x0, 0x41041000041041000001001001040000001000040000000⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x1001040041040040041000000040001040000040001000000, 0x0, 0x1001040041040040041000000040001040000040001000000⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x0, 0x0, 0x0⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1040001041001001040040040000000001040001000040000, 0x0, 0x1040001041001001040040040000000001040001000040000⟩]
+def hd156 := bankData rb7 24895200 9 [(777952,7), (24141536,7), (24894464,7), (7576800,7), (22730400,7), (23812800,7), (236768,6), (710304,6), (744128,6), (7347424,6), (7576576,6), (22042272,6), (22729728,6), (23091904,6), (23812096,6), (22176,5), (23232,5), (236544,5), (743424,5), (7347200,5), (22041600,5), (5412000,6), (6494400,6), (21648000,6), (202944,5), (676480,5), (5248160,5), (5411840,5), (6494208,5), (20992640,5), (21120,4), (202752,4), (5248000,4), (24288,5), (777216,5), (24140800,5)] hw156
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb156 : rawRefute rb7 24895200 9 := by
+  refine bank_parts hd156 ?_ ?_
+  · exact (ball_cons hb125 (ball_cons hb127 (ball_cons hb130 (ball_cons hb131 (ball_cons hb132 (ball_cons hb133 (ball_cons hb134 (ball_cons hb135 (ball_cons (from_global lower16) (ball_cons hb136 (ball_cons (from_global lower21) (ball_cons (from_global lower11) (ball_cons hb137 (ball_cons hb138 (ball_cons hb139 (ball_cons hb123 (ball_cons hb126 (ball_cons hb128 (ball_cons hb129 (ball_cons hb140 (ball_cons hb141 (ball_cons hb142 (ball_cons hb143 (ball_cons hb144 (ball_cons hb145 (ball_cons hb146 (ball_cons hb147 (ball_cons hb148 (ball_cons hb149 (ball_cons hb150 (ball_cons hb151 (ball_cons hb124 (ball_cons hb152 (ball_cons hb153 (ball_cons hb154 (ball_cons hb155 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd156) (bankSearch hd156) 1 (by decide +kernel)
+    apply all_next (bankStates hd156) (bankSearch hd156) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd156) (bankSearch hd156) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd156) (bankSearch hd156) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+def hw157 : List W := [
+  ⟨0x78000, 0xfff000, 0x30c30c30c, 0xcf3000, 0x30ccf330c, 0x0, 0x0, 0x0⟩,
+  ⟨0xf00000, 0xfff000000, 0xc30c30c30, 0x3cf000000, 0x3cfc30c30, 0x1, 0x0, 0x1⟩,
+  ⟨0x108400, 0x3f03f, 0x410410410, 0x2f02f, 0x41042f42f, 0x1, 0x0, 0x1⟩,
+  ⟨0x210800, 0x3f000fc0, 0x104104104, 0x3b000ec0, 0x13b104ec4, 0x0, 0x0, 0x0⟩,
+  ⟨0x421000, 0xfc0fc0000, 0x41041041, 0xf80f80000, 0xf81f81041, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb157 : rawRefute rb7 16235520 7 := inferred_bank [(202752,4)] hw157 (ball_cons hb124 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb158 : rawRefute rb7 33553408 8 := inferred_bank [(16235520,8)] [] (ball_cons hb157 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb159 : rawRefute rb7 16236000 8 := inferred_bank [(16235520,8)] [] (ball_cons hb157 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb160 : rawRefute rb7 26400 4 := empty_bank
+def hw161 : List W := [
+  ⟨0x3a0, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
+  ⟨0x1d00000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x40001, 0x0, 0x40001⟩,
+  ⟨0x100420, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x1001, 0x0, 0x1001⟩,
+  ⟨0x401080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x40041, 0x0, 0x40041⟩,
+  ⟨0x1004200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb161 : rawRefute rb7 30439328 7 := by
+  apply check_bank [(25344,4), (26240800,6), (29389696,6), (26400,5)] hw161 (by decide +kernel)
+  exact (ball_cons hb120 (ball_cons (from_global lower2) (ball_cons (from_global lower14) (ball_cons hb160 ball_nil))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb162 : rawRefute rb7 30307200 6 := inferred_bank [(25344,4)] [] (ball_cons hb120 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb163 : rawRefute rb7 28512 5 := empty_bank
+def hw164 : List W := [
+  ⟨0x3e0, 0xfffffff, 0x1020408102040810204081, 0xfdfbf7e, 0x102040810204081fdfbf7e, 0x40000000000000000000000000000000040000001000000, 0x0, 0x40000000000000000000000000000000040000001000000⟩,
+  ⟨0xf8000, 0x3ffffe000000000000, 0x183060c183060c183060c18, 0x33e7ce000000000000, 0x1830633e7ce60c183060c18, 0x1000000041041040001040040000001000000000040000, 0x0, 0x1000000041041040001040040000001000000000040000⟩,
+  ⟨0x1f00000, 0x7ffffc00000000000000000, 0x60c183060c183060c183060, 0x1f3e7c00000000000000000, 0x1f3e7f060c183060c183060, 0x1000000000001041040001041000001040000000000000001001, 0x0, 0x1000000000001041040001041000001040000000000000001001⟩,
+  ⟨0x108420, 0xfe0007f000007f, 0x20408102040810204081020, 0xbe0005f000005f, 0x204081020be8105f408105f, 0x40000040000041001001040041000000000001000000000001, 0x0, 0x40000040000041001001040041000000000001000000000001⟩,
+  ⟨0x210840, 0x1fc0000003f800003f80, 0x8102040810204081020408, 0x1dc0000003b800003b80, 0x811dc4081023b881023b88, 0x41001000001000040041041000001001000001000040000000000, 0x0, 0x41001000001000040041041000001001000001000040000000000⟩,
+  ⟨0x421080, 0xfe0007f000000001fc000, 0x2040810204081020408102, 0xfa0007d000000001f4000, 0x2fa0817d040810205f4102, 0x41040040041000040041000000001000000000, 0x0, 0x41040040041000040041000000001000000000⟩,
+  ⟨0x1084200, 0x7f0003f8001fc0000000000, 0x1020408102040810204081, 0x7e0003f0001f80000000000, 0x7e0207f0103f80810204081, 0x40000000000040000000000000000000000000040000040000000, 0x0, 0x40000000000040000000000000000000000000040000040000000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb164 : rawRefute rb7 33554400 10 := by
+  apply check_bank [(1014720,8), (24895200,10), (1048544,9), (32538592,9), (33553408,9), (16236000,9), (29224800,9), (31389600,9), (32472000,9), (16235520,8), (30439328,8), (33522656,9), (29197152,8), (913248,7), (980896,7), (28340064,7), (30307200,7), (31488960,7), (28512,6), (879424,6), (947072,6), (26240800,6), (29389696,6), (26400,5), (27456,5), (25344,4), (777952,7), (7576800,7), (22730400,7), (23812800,7), (24141536,7), (24894464,7), (31359904,7), (32441280,7), (951200,6), (5412000,6)] hw164 (by decide +kernel)
+  exact (ball_cons hb122 (ball_cons hb156 (ball_cons (from_bank hb69) (ball_cons (from_bank hb53) (ball_cons hb158 (ball_cons hb159 (ball_cons (from_global lower8) (ball_cons (from_global lower15) (ball_cons (from_global lower20) (ball_cons hb157 (ball_cons hb161 (ball_cons hb58 (ball_cons hb57 (ball_cons (from_global lower1) (ball_cons (from_global lower10) (ball_cons (from_global lower3) (ball_cons hb162 (ball_cons (from_global lower18) (ball_cons hb163 (ball_cons (from_global lower0) (ball_cons (from_global lower9) (ball_cons (from_global lower2) (ball_cons (from_global lower14) (ball_cons hb160 (ball_cons hb121 (ball_cons hb120 (ball_cons hb125 (ball_cons hb131 (ball_cons hb132 (ball_cons hb133 (ball_cons hb127 (ball_cons hb130 (ball_cons (from_global lower13) (ball_cons (from_global lower19) (ball_cons (from_bank hb73) (ball_cons hb142 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb165 : rawRefute rb8 25344 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb166 : rawRefute rb8 879424 6 := inferred_bank [(25344,4)] [] (ball_cons hb165 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb167 : rawRefute rb8 947072 6 := inferred_bank [(25344,4)] [] (ball_cons hb165 ball_nil)
+def hw168 : List W := [
+  ⟨0x7800, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x0, 0x0, 0x0⟩,
+  ⟨0xf0000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x0, 0x0, 0x0⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x40, 0x0, 0x40⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x1, 0x0, 0x1⟩,
+  ⟨0x84200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb168 : rawRefute rb8 1014720 8 := inferred_bank [(879424,7), (947072,7)] hw168 (ball_cons hb166 (ball_cons hb167 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb169 : rawRefute rb10 5248000 3 := empty_bank
+def hw170 : List W := [
+  ⟨0x1c00, 0x3f, 0x9249, 0x36, 0x9276, 0x0, 0x0, 0x0⟩,
+  ⟨0x38000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0x108400, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
+  ⟨0x210800, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb170 : rawRefute rb10 7576576 7 := inferred_bank [(5248000,4)] hw170 (ball_cons hb169 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb171 : rawRefute rb11 202752 3 := empty_bank
+def hw172 : List W := [
+  ⟨0x2c0, 0x3f, 0x9249, 0x36, 0x9276, 0x1, 0x0, 0x1⟩,
+  ⟨0x5800, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x0, 0x0, 0x0⟩,
+  ⟨0x10840, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
+  ⟨0x84200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb172 : rawRefute rb11 744128 7 := inferred_bank [(202752,4)] hw172 (ball_cons hb171 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb173 : rawRefute rb12 21120 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb174 : rawRefute rb14 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb175 : rawRefute rb14 777952 6 := inferred_bank [(202944,5)] [] (ball_cons hb174 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb176 : rawRefute rb14 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb177 : rawRefute rb14 24141536 6 := inferred_bank [(5248160,5)] [] (ball_cons hb176 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb178 : rawRefute rb14 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb179 : rawRefute rb14 24894464 6 := inferred_bank [(5411840,5)] [] (ball_cons hb178 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb180 : rawRefute rb12 24288 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb181 : rawRefute rb12 777216 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb182 : rawRefute rb12 5412000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb183 : rawRefute rb12 6494400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb184 : rawRefute rb12 21648000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb185 : rawRefute rb12 24140800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb186 : rawRefute rb12 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb187 : rawRefute rb12 710304 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb188 : rawRefute rb12 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb189 : rawRefute rb12 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb190 : rawRefute rb12 23091904 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb191 : rawRefute rb12 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb192 : rawRefute rb12 22176 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb193 : rawRefute rb12 23232 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb194 : rawRefute rb12 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb195 : rawRefute rb12 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb196 : rawRefute rb12 676480 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb197 : rawRefute rb12 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb198 : rawRefute rb12 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb199 : rawRefute rb12 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb200 : rawRefute rb12 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb201 : rawRefute rb12 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb202 : rawRefute rb12 20992640 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb203 : rawRefute rb12 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb204 : rawRefute rb12 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb205 : rawRefute rb12 5248000 3 := empty_bank
+def hw206 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x41040041040040040000040040040000001000001001000000000, 0x0, 0x41040041040040040000040040040000001000001001000000000⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x40041040001000000041001001001000001000000040040000001, 0x0, 0x40041040001000000041001001001000001000000040040000001⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x1000000000041041041000000000041040000001040000000041, 0x0, 0x1000000000041041041000000000041040000001040000000041⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x1001001000041001040041000000040000041000000001000001, 0x0, 0x1001001000041001040041000000040000041000000001000001⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x40041000041001000001000041000001000040040000000040001, 0x0, 0x40041000041001000001000041000001000040040000000040001⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x41000041041000041000000000041000040001040000000001000, 0x0, 0x41000041041000041000000000041000040001040000000001000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb206 : rawRefute rb12 24895200 9 := by
+  apply check_bank [(21120,4), (777952,7), (7576800,7), (22730400,7), (23812800,7), (24141536,7), (24894464,7), (24288,6), (777216,6), (5412000,6), (6494400,6), (21648000,6), (24140800,6), (236768,6), (710304,6), (744128,6), (7347424,6), (7576576,6), (22042272,6), (22729728,6), (23091904,6), (23812096,6), (22176,5), (23232,5), (202944,5), (236544,5), (676480,5), (743424,5), (5248160,5), (5411840,5), (6494208,5), (7347200,5), (20992640,5), (22041600,5), (202752,4), (5248000,4)] hw206 (by decide +kernel)
+  exact (ball_cons hb173 (ball_cons (from_bank hb175) (ball_cons (from_bank hb131) (ball_cons (from_bank hb132) (ball_cons (from_bank hb133) (ball_cons (from_bank hb177) (ball_cons (from_bank hb179) (ball_cons hb180 (ball_cons hb181 (ball_cons hb182 (ball_cons hb183 (ball_cons hb184 (ball_cons hb185 (ball_cons hb186 (ball_cons hb187 (ball_cons (from_global lower16) (ball_cons hb188 (ball_cons (from_global lower21) (ball_cons (from_global lower11) (ball_cons hb189 (ball_cons hb190 (ball_cons hb191 (ball_cons hb192 (ball_cons hb193 (ball_cons hb194 (ball_cons hb195 (ball_cons hb196 (ball_cons hb197 (ball_cons hb198 (ball_cons hb199 (ball_cons hb200 (ball_cons hb201 (ball_cons hb202 (ball_cons hb203 (ball_cons hb204 (ball_cons hb205 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb207 : rawRefute rb13 21120 3 := empty_bank
+def hw208 : List W := [
+  ⟨0x5800, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x0, 0x0, 0x0⟩,
+  ⟨0xb0000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x1, 0x0, 0x1⟩,
+  ⟨0x10840, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x1, 0x0, 0x1⟩,
+  ⟨0x84200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb208 : rawRefute rb13 744128 7 := inferred_bank [(21120,4)] hw208 (ball_cons hb207 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb209 : rawRefute rb14 5248000 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb210 : rawRefute rb14 7576800 6 := inferred_bank [(202944,5), (5248000,4)] [] (ball_cons hb174 (ball_cons hb209 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb211 : rawRefute rb14 676480 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb212 : rawRefute rb14 22730400 6 := inferred_bank [(676480,5), (5248000,4)] [] (ball_cons hb211 (ball_cons hb209 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb213 : rawRefute rb14 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb214 : rawRefute rb14 23812800 6 := inferred_bank [(202944,5), (6494208,5)] [] (ball_cons hb174 (ball_cons hb213 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb215 : rawRefute rb14 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb216 : rawRefute rb14 710304 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb217 : rawRefute rb14 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb218 : rawRefute rb14 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb219 : rawRefute rb14 23091904 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb220 : rawRefute rb14 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb221 : rawRefute rb14 20992640 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb222 : rawRefute rb14 24288 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb223 : rawRefute rb14 777216 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb224 : rawRefute rb14 24140800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb225 : rawRefute rb14 22176 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb226 : rawRefute rb14 23232 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb227 : rawRefute rb14 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb228 : rawRefute rb14 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb229 : rawRefute rb14 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb230 : rawRefute rb14 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb231 : rawRefute rb14 21120 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb232 : rawRefute rb14 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb233 : rawRefute rb14 5412000 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb234 : rawRefute rb14 6494400 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb235 : rawRefute rb14 21648000 4 := empty_bank
+def hw236 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x1040041041000041000041000001001001000000040000000, 0x0, 0x1040041041000041000041000001001001000000040000000⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x0, 0x0, 0x0⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x1001041000041040041000040000040040040000001000000, 0x0, 0x1001041000041040041000040000040040040000001000000⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x41000041041001040000001040000000001041000040000, 0x0, 0x41000041041001040000001040000000001041000040000⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x41000041000040040000001040001041040000001000000001000, 0x0, 0x41000041000040040000001040001041040000001000000001000⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x40041001040000001000001001041000001040000040000000040, 0x0, 0x40041001040000001000001001041000001040000040000000040⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1041040001001000000000041040040000001040001000000001, 0x0, 0x1041040001001000000000041040040000001040001000000001⟩]
+def hd236 := bankData rb14 24895200 9 [(7576800,7), (22730400,7), (23812800,7), (777952,7), (24141536,7), (24894464,7), (236768,6), (710304,6), (744128,6), (7347424,6), (7576576,6), (22042272,6), (22729728,6), (23091904,6), (23812096,6), (202944,5), (676480,5), (5248160,5), (5411840,5), (6494208,5), (20992640,5), (24288,6), (777216,6), (24140800,6), (22176,5), (23232,5), (236544,5), (743424,5), (7347200,5), (22041600,5), (21120,4), (202752,4), (5248000,4), (5412000,5), (6494400,5), (21648000,5)] hw236
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb236 : rawRefute rb14 24895200 9 := by
+  refine bank_parts hd236 ?_ ?_
+  · exact (ball_cons hb210 (ball_cons hb212 (ball_cons hb214 (ball_cons hb175 (ball_cons hb177 (ball_cons hb179 (ball_cons hb215 (ball_cons hb216 (ball_cons (from_global lower16) (ball_cons hb217 (ball_cons (from_global lower21) (ball_cons (from_global lower11) (ball_cons hb218 (ball_cons hb219 (ball_cons hb220 (ball_cons hb174 (ball_cons hb211 (ball_cons hb176 (ball_cons hb178 (ball_cons hb213 (ball_cons hb221 (ball_cons hb222 (ball_cons hb223 (ball_cons hb224 (ball_cons hb225 (ball_cons hb226 (ball_cons hb227 (ball_cons hb228 (ball_cons hb229 (ball_cons hb230 (ball_cons hb231 (ball_cons hb232 (ball_cons hb209 (ball_cons hb233 (ball_cons hb234 (ball_cons hb235 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd236) (bankSearch hd236) 1 (by decide +kernel)
+    apply all_next (bankStates hd236) (bankSearch hd236) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd236) (bankSearch hd236) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd236) (bankSearch hd236) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+lemma hb237 : rawRefute rb15 3244032 3 := empty_bank
+def hw238 : List W := [
+  ⟨0x1c00, 0x3f, 0x9249, 0x36, 0x9276, 0x1, 0x0, 0x1⟩,
+  ⟨0x38000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x0, 0x0, 0x0⟩,
+  ⟨0x108400, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
+  ⟨0x421000, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb238 : rawRefute rb15 7576576 7 := inferred_bank [(3244032,4)] hw238 (ball_cons hb237 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb239 : rawRefute rb16 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb240 : rawRefute rb19 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb241 : rawRefute rb19 777952 6 := inferred_bank [(202944,5)] [] (ball_cons hb240 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb242 : rawRefute rb19 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb243 : rawRefute rb19 24871648 6 := inferred_bank [(3244128,5)] [] (ball_cons hb242 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb244 : rawRefute rb19 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb245 : rawRefute rb19 24894464 6 := inferred_bank [(3247104,5)] [] (ball_cons hb244 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb246 : rawRefute rb16 754400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb247 : rawRefute rb16 777216 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb248 : rawRefute rb16 3247200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb249 : rawRefute rb16 6494400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb250 : rawRefute rb16 19483200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb251 : rawRefute rb16 24870912 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb252 : rawRefute rb16 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb253 : rawRefute rb16 642656 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb254 : rawRefute rb16 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb255 : rawRefute rb16 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb256 : rawRefute rb16 23790272 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb257 : rawRefute rb16 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb258 : rawRefute rb16 202944 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb259 : rawRefute rb16 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb260 : rawRefute rb16 608832 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb261 : rawRefute rb16 623200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb262 : rawRefute rb16 721600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb263 : rawRefute rb16 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb264 : rawRefute rb16 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb265 : rawRefute rb16 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb266 : rawRefute rb16 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb267 : rawRefute rb16 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb268 : rawRefute rb16 19464768 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb269 : rawRefute rb16 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb270 : rawRefute rb16 590400 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb271 : rawRefute rb16 3244032 3 := empty_bank
+def hw272 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x40040041040040000040040040040000001000001001000000001, 0x0, 0x40040041040040000040040040040000001000001001000000001⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x41041040001001040000001001001000001000000040040000000, 0x0, 0x41041040001001040000001001001000001000000040040000000⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x1000000000041041041000000000041040000001040000000041, 0x0, 0x1000000000041041041000000000041040000001040000000041⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x1001001000041001001041000000040000041000000001000001, 0x0, 0x1001001000041001001041000000040000041000000001000001⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x41041000041000041000000041000001000040040000000040000, 0x0, 0x41041000041000041000000041000001000040040000000040000⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x40000041041000000041000000041000040001040000000001001, 0x0, 0x40000041041000000041000000041000040001040000000001001⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb272 : rawRefute rb16 24895200 9 := by
+  apply check_bank [(202752,4), (777952,7), (7576800,7), (20565600,7), (23812800,7), (24871648,7), (24894464,7), (754400,6), (777216,6), (3247200,6), (6494400,6), (19483200,6), (24870912,6), (236768,6), (642656,6), (744128,6), (7569632,6), (7576576,6), (20546144,6), (20564992,6), (23790272,6), (23812096,6), (202944,5), (236544,5), (608832,5), (623200,5), (721600,5), (743424,5), (3244128,5), (3247104,5), (6494208,5), (7569408,5), (19464768,5), (20545536,5), (590400,4), (3244032,4)] hw272 (by decide +kernel)
+  exact (ball_cons hb239 (ball_cons (from_bank hb241) (ball_cons (from_bank hb86) (ball_cons (from_bank hb87) (ball_cons (from_bank hb88) (ball_cons (from_bank hb243) (ball_cons (from_bank hb245) (ball_cons hb246 (ball_cons hb247 (ball_cons hb248 (ball_cons hb249 (ball_cons hb250 (ball_cons hb251 (ball_cons hb252 (ball_cons hb253 (ball_cons (from_global lower16) (ball_cons hb254 (ball_cons (from_global lower21) (ball_cons (from_global lower4) (ball_cons hb255 (ball_cons hb256 (ball_cons hb257 (ball_cons hb258 (ball_cons hb259 (ball_cons hb260 (ball_cons hb261 (ball_cons hb262 (ball_cons hb263 (ball_cons hb264 (ball_cons hb265 (ball_cons hb266 (ball_cons hb267 (ball_cons hb268 (ball_cons hb269 (ball_cons hb270 (ball_cons hb271 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb273 : rawRefute rb17 202752 3 := empty_bank
+def hw274 : List W := [
+  ⟨0x2c0, 0x3f, 0x9249, 0x36, 0x9276, 0x1, 0x0, 0x1⟩,
+  ⟨0xb0000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
+  ⟨0x21080, 0x7038, 0x12492, 0x5028, 0x154aa, 0x0, 0x0, 0x0⟩,
+  ⟨0x84200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb274 : rawRefute rb17 744128 7 := inferred_bank [(202752,4)] hw274 (ball_cons hb273 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb275 : rawRefute rb18 590400 3 := empty_bank
+def hw276 : List W := [
+  ⟨0x5800, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0xb0000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
+  ⟨0x21080, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩,
+  ⟨0x84200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb276 : rawRefute rb18 744128 7 := inferred_bank [(590400,4)] hw276 (ball_cons hb275 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb277 : rawRefute rb19 3244032 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb278 : rawRefute rb19 7576800 6 := inferred_bank [(202944,5), (3244032,4)] [] (ball_cons hb240 (ball_cons hb277 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb279 : rawRefute rb19 608832 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb280 : rawRefute rb19 20565600 6 := inferred_bank [(608832,5), (3244032,4)] [] (ball_cons hb279 (ball_cons hb277 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb281 : rawRefute rb19 6494208 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb282 : rawRefute rb19 23812800 6 := inferred_bank [(202944,5), (6494208,5)] [] (ball_cons hb240 (ball_cons hb281 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb283 : rawRefute rb19 236768 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb284 : rawRefute rb19 642656 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb285 : rawRefute rb19 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb286 : rawRefute rb19 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb287 : rawRefute rb19 23790272 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb288 : rawRefute rb19 23812096 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb289 : rawRefute rb19 19464768 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb290 : rawRefute rb19 754400 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb291 : rawRefute rb19 777216 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb292 : rawRefute rb19 24870912 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb293 : rawRefute rb19 236544 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb294 : rawRefute rb19 623200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb295 : rawRefute rb19 721600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb296 : rawRefute rb19 743424 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb297 : rawRefute rb19 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb298 : rawRefute rb19 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb299 : rawRefute rb19 202752 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb300 : rawRefute rb19 590400 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb301 : rawRefute rb19 3247200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb302 : rawRefute rb19 6494400 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb303 : rawRefute rb19 19483200 4 := empty_bank
+def hw304 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x1001041040001041000041000001001001000000040000000, 0x0, 0x1001041040001041000041000001001001000000040000000⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x1040041001040040041000040000040040040000001000000, 0x0, 0x1040041001040040041000040000040040040000001000000⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x0, 0x0, 0x0⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x41000041041001040000001040000000001041000040000, 0x0, 0x41000041041001040000001040000000001041000040000⟩,
+  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x41000041000041000000001040001041040000001000000001000, 0x0, 0x41000041000041000000001040001041040000001000000001000⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x40041040040000040000001001041000001040000040000000040, 0x0, 0x40041040040000040000001001041000001040000040000000040⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1041001001000001000000041040040000001040001000000001, 0x0, 0x1041001001000001000000041040040000001040001000000001⟩]
+def hd304 := bankData rb19 24895200 9 [(7576800,7), (20565600,7), (23812800,7), (777952,7), (24871648,7), (24894464,7), (236768,6), (642656,6), (744128,6), (7569632,6), (7576576,6), (20546144,6), (20564992,6), (23790272,6), (23812096,6), (202944,5), (608832,5), (3244128,5), (3247104,5), (6494208,5), (19464768,5), (754400,6), (777216,6), (24870912,6), (236544,5), (623200,5), (721600,5), (743424,5), (7569408,5), (20545536,5), (202752,4), (590400,4), (3244032,4), (3247200,5), (6494400,5), (19483200,5)] hw304
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb304 : rawRefute rb19 24895200 9 := by
+  refine bank_parts hd304 ?_ ?_
+  · exact (ball_cons hb278 (ball_cons hb280 (ball_cons hb282 (ball_cons hb241 (ball_cons hb243 (ball_cons hb245 (ball_cons hb283 (ball_cons hb284 (ball_cons (from_global lower16) (ball_cons hb285 (ball_cons (from_global lower21) (ball_cons (from_global lower4) (ball_cons hb286 (ball_cons hb287 (ball_cons hb288 (ball_cons hb240 (ball_cons hb279 (ball_cons hb242 (ball_cons hb244 (ball_cons hb281 (ball_cons hb289 (ball_cons hb290 (ball_cons hb291 (ball_cons hb292 (ball_cons hb293 (ball_cons hb294 (ball_cons hb295 (ball_cons hb296 (ball_cons hb297 (ball_cons hb298 (ball_cons hb299 (ball_cons hb300 (ball_cons hb277 (ball_cons hb301 (ball_cons hb302 (ball_cons hb303 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd304) (bankSearch hd304) 1 (by decide +kernel)
+    apply all_next (bankStates hd304) (bankSearch hd304) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd304) (bankSearch hd304) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd304) (bankSearch hd304) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+lemma hb305 : rawRefute rb20 3244032 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb306 : rawRefute rb24 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb307 : rawRefute rb24 24141536 6 := inferred_bank [(5248160,5)] [] (ball_cons hb306 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb308 : rawRefute rb24 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb309 : rawRefute rb24 24871648 6 := inferred_bank [(3244128,5)] [] (ball_cons hb308 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb310 : rawRefute rb24 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb311 : rawRefute rb24 24894464 6 := inferred_bank [(3247104,5)] [] (ball_cons hb310 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb312 : rawRefute rb20 3247200 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb313 : rawRefute rb20 5412000 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb314 : rawRefute rb20 18400800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb315 : rawRefute rb20 24117984 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb316 : rawRefute rb20 24140800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb317 : rawRefute rb20 24870912 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb318 : rawRefute rb20 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb319 : rawRefute rb20 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb320 : rawRefute rb20 19943008 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb321 : rawRefute rb20 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb322 : rawRefute rb20 22708896 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb323 : rawRefute rb20 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb324 : rawRefute rb20 3244128 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb325 : rawRefute rb20 3247104 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb326 : rawRefute rb20 5248160 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb327 : rawRefute rb20 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb328 : rawRefute rb20 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb329 : rawRefute rb20 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb330 : rawRefute rb20 17843744 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb331 : rawRefute rb20 18383392 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb332 : rawRefute rb20 19923552 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb333 : rawRefute rb20 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb334 : rawRefute rb20 22020768 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb335 : rawRefute rb20 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb336 : rawRefute rb20 5248000 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb337 : rawRefute rb20 17826336 3 := empty_bank
+def hw338 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x1040040000041040040040001000040001040000001000000001, 0x0, 0x1040040000041040040040001000040001040000001000000001⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x40001041040040000001001000040001001001000000040000001, 0x0, 0x40001041040040000001001000040001001001000000040000001⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x41041001001001001000000040001000040041000000001000000, 0x0, 0x41041001001001001000000040001000040041000000001000000⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x41041000041000041000041040000000000000041000000040000, 0x0, 0x41041000041000041000041040000000000000041000000040000⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x40000041041000000041000001041000000000040040000001001, 0x0, 0x40000041041000000041000001041000000000040040000001001⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1000000000041041041000000000041040000001040000000041, 0x0, 0x1000000000041041041000000000041040000001040000000041⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb338 : rawRefute rb20 24895200 9 := by
+  apply check_bank [(3244032,4), (7576800,7), (20565600,7), (22730400,7), (24141536,7), (24871648,7), (24894464,7), (3247200,6), (5412000,6), (18400800,6), (24117984,6), (24140800,6), (24870912,6), (7347424,6), (7569632,6), (7576576,6), (19943008,6), (20546144,6), (20564992,6), (22042272,6), (22708896,6), (22729728,6), (3244128,5), (3247104,5), (5248160,5), (5411840,5), (7347200,5), (7569408,5), (17843744,5), (18383392,5), (19923552,5), (20545536,5), (22020768,5), (22041600,5), (5248000,4), (17826336,4)] hw338 (by decide +kernel)
+  exact (ball_cons hb305 (ball_cons (from_bank hb22) (ball_cons (from_bank hb24) (ball_cons (from_bank hb26) (ball_cons (from_bank hb307) (ball_cons (from_bank hb309) (ball_cons (from_bank hb311) (ball_cons hb312 (ball_cons hb313 (ball_cons hb314 (ball_cons hb315 (ball_cons hb316 (ball_cons hb317 (ball_cons hb318 (ball_cons hb319 (ball_cons (from_global lower21) (ball_cons hb320 (ball_cons (from_global lower4) (ball_cons hb321 (ball_cons (from_global lower11) (ball_cons hb322 (ball_cons hb323 (ball_cons hb324 (ball_cons hb325 (ball_cons hb326 (ball_cons hb327 (ball_cons hb328 (ball_cons hb329 (ball_cons hb330 (ball_cons hb331 (ball_cons hb332 (ball_cons hb333 (ball_cons hb334 (ball_cons hb335 (ball_cons hb336 (ball_cons hb337 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+lemma hb339 : rawRefute rb21 3244032 3 := empty_bank
+def hw340 : List W := [
+  ⟨0x1c00, 0x3f, 0x9249, 0x36, 0x9276, 0x1, 0x0, 0x1⟩,
+  ⟨0x700000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
+  ⟨0x210800, 0x7038, 0x12492, 0x5028, 0x154aa, 0x0, 0x0, 0x0⟩,
+  ⟨0x421000, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x1, 0x0, 0x1⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb340 : rawRefute rb21 7576576 7 := inferred_bank [(3244032,4)] hw340 (ball_cons hb339 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb341 : rawRefute rb22 5248000 3 := empty_bank
+def hw342 : List W := [
+  ⟨0x38000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0x700000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
+  ⟨0x210800, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩,
+  ⟨0x421000, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb342 : rawRefute rb22 7576576 7 := inferred_bank [(5248000,4)] hw342 (ball_cons hb341 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb343 : rawRefute rb23 17826336 3 := empty_bank
+def hw344 : List W := [
+  ⟨0x98000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x1, 0x0, 0x1⟩,
+  ⟨0x1300000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
+  ⟨0x210040, 0x7038, 0x12492, 0x5028, 0x154aa, 0x1, 0x0, 0x1⟩,
+  ⟨0x1080200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb344 : rawRefute rb23 20546144 7 := inferred_bank [(17826336,4)] hw344 (ball_cons hb343 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb345 : rawRefute rb24 5248000 3 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb346 : rawRefute rb24 7576800 6 := inferred_bank [(3244128,5), (5248000,4)] [] (ball_cons hb308 (ball_cons hb345 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb347 : rawRefute rb24 20565600 6 := inferred_bank [(3244128,5), (3247104,5)] [] (ball_cons hb308 (ball_cons hb310 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb348 : rawRefute rb24 5411840 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb349 : rawRefute rb24 22730400 6 := inferred_bank [(5248160,5), (5411840,5)] [] (ball_cons hb306 (ball_cons hb348 ball_nil))
+set_option maxRecDepth 180000 in
+lemma hb350 : rawRefute rb24 7347424 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb351 : rawRefute rb24 7569632 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb352 : rawRefute rb24 19943008 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb353 : rawRefute rb24 20564992 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb354 : rawRefute rb24 22708896 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb355 : rawRefute rb24 22729728 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb356 : rawRefute rb24 17843744 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb357 : rawRefute rb24 18383392 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb358 : rawRefute rb24 24117984 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb359 : rawRefute rb24 24140800 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb360 : rawRefute rb24 24870912 5 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb361 : rawRefute rb24 7347200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb362 : rawRefute rb24 7569408 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb363 : rawRefute rb24 19923552 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb364 : rawRefute rb24 20545536 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb365 : rawRefute rb24 22020768 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb366 : rawRefute rb24 22041600 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb367 : rawRefute rb24 3244032 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb368 : rawRefute rb24 17826336 3 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb369 : rawRefute rb24 3247200 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb370 : rawRefute rb24 5412000 4 := empty_bank
+set_option maxRecDepth 180000 in
+lemma hb371 : rawRefute rb24 18400800 4 := empty_bank
+def hw372 : List W := [
+  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x41040040041041000001001001000040001000040000000, 0x0, 0x41040040041041000001001001000040001000040000000⟩,
+  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x1001001041040040041000000040040001000040001000000, 0x0, 0x1001001041040040041000000040040001000040001000000⟩,
+  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x1040041001001001040040040000001000040001000040000, 0x0, 0x1040041001001001040040040000001000040001000040000⟩,
+  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x0, 0x0, 0x0⟩,
+  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x41001040041000000000001041040001041000000000000001000, 0x0, 0x41001040041000000000001041040001041000000000000001000⟩,
+  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x40041001000041000000001040001040000041040000000000040, 0x0, 0x40041001000041000000001040001040000041040000000000040⟩,
+  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x1040041000000041000000001041040000000001041000000001, 0x0, 0x1040041000000041000000001041040000000001041000000001⟩]
+def hd372 := bankData rb24 24895200 9 [(7576800,7), (20565600,7), (22730400,7), (24141536,7), (24871648,7), (24894464,7), (7347424,6), (7569632,6), (7576576,6), (19943008,6), (20546144,6), (20564992,6), (22042272,6), (22708896,6), (22729728,6), (3244128,5), (3247104,5), (5248160,5), (5411840,5), (17843744,5), (18383392,5), (24117984,6), (24140800,6), (24870912,6), (7347200,5), (7569408,5), (19923552,5), (20545536,5), (22020768,5), (22041600,5), (3244032,4), (5248000,4), (17826336,4), (3247200,5), (5412000,5), (18400800,5)] hw372
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb372 : rawRefute rb24 24895200 9 := by
+  refine bank_parts hd372 ?_ ?_
+  · exact (ball_cons hb346 (ball_cons hb347 (ball_cons hb349 (ball_cons hb307 (ball_cons hb309 (ball_cons hb311 (ball_cons hb350 (ball_cons hb351 (ball_cons (from_global lower21) (ball_cons hb352 (ball_cons (from_global lower4) (ball_cons hb353 (ball_cons (from_global lower11) (ball_cons hb354 (ball_cons hb355 (ball_cons hb308 (ball_cons hb310 (ball_cons hb306 (ball_cons hb348 (ball_cons hb356 (ball_cons hb357 (ball_cons hb358 (ball_cons hb359 (ball_cons hb360 (ball_cons hb361 (ball_cons hb362 (ball_cons hb363 (ball_cons hb364 (ball_cons hb365 (ball_cons hb366 (ball_cons hb367 (ball_cons hb345 (ball_cons hb368 (ball_cons hb369 (ball_cons hb370 (ball_cons hb371 ball_nil))))))))))))))))))))))))))))))))))))
+  ·
+    apply all_first (bankStates hd372) (bankSearch hd372) 1 (by decide +kernel)
+    apply all_next (bankStates hd372) (bankSearch hd372) 1 1 (by decide +kernel)
+    apply all_next (bankStates hd372) (bankSearch hd372) 2 1 (by decide +kernel)
+    apply all_next (bankStates hd372) (bankSearch hd372) 3 1 (by decide +kernel)
+    exact (by decide +kernel)
+set_option maxRecDepth 180000 in
+lemma hb373 : rawRefute rb28 27456 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb374 : rawRefute rb28 879424 6 := inferred_bank [(27456,5)] [] (ball_cons hb373 ball_nil)
+set_option maxRecDepth 180000 in
+lemma hb375 : rawRefute rb28 918400 4 := empty_bank
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb376 : rawRefute rb28 947072 6 := inferred_bank [(918400,5)] [] (ball_cons hb375 ball_nil)
+def hw377 : List W := [
+  ⟨0x7800, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x0, 0x0, 0x0⟩,
+  ⟨0xf0000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x0, 0x0, 0x0⟩,
+  ⟨0x10840, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x40, 0x0, 0x40⟩,
+  ⟨0x21080, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x1, 0x0, 0x1⟩,
+  ⟨0x42100, 0x7c00, 0x5294a5294, 0x2c00, 0x5294a2e94, 0x0, 0x0, 0x0⟩,
+  ⟨0x84200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma hb377 : rawRefute rb28 1014720 8 := inferred_bank [(879424,7), (947072,7)] hw377 (ball_cons hb374 (ball_cons hb376 ball_nil))
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp0 : excludesLive 33554400 23776736 10 rb0 :=
+  excludesLive_of_raw (U := 20546144) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb1
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp1 : excludesLive 33554400 23776736 10 rb1 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb3
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp2 : excludesLive 33554400 23776736 10 rb2 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb5
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp3 : excludesLive 33554400 23776736 10 rb3 :=
+  excludesLive_of_raw (U := 879424) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb7
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp4 : excludesLive 33554400 23776736 10 rb4 :=
+  excludesLive_of_raw (U := 1014720) (B := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb12
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp5 : excludesLive 33554400 23776736 10 rb5 :=
+  excludesLive_of_raw (U := 33554400) (B := 10) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb74
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp6 : excludesLive 33554400 23776736 10 rb6 :=
+  excludesLive_of_raw (U := 33554400) (B := 10) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb119
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp7 : excludesLive 33554400 23776736 10 rb7 :=
+  excludesLive_of_raw (U := 33554400) (B := 10) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb164
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp8 : excludesLive 33554400 23776736 10 rb8 :=
+  excludesLive_of_raw (U := 1014720) (B := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb168
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp10 : excludesLive 33554400 23776736 10 rb10 :=
+  excludesLive_of_raw (U := 7576576) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb170
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp11 : excludesLive 33554400 23776736 10 rb11 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb172
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp12 : excludesLive 33554400 23776736 10 rb12 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb206
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp13 : excludesLive 33554400 23776736 10 rb13 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb208
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp14 : excludesLive 33554400 23776736 10 rb14 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb236
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp15 : excludesLive 33554400 23776736 10 rb15 :=
+  excludesLive_of_raw (U := 7576576) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb238
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp16 : excludesLive 33554400 23776736 10 rb16 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb272
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp17 : excludesLive 33554400 23776736 10 rb17 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb274
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp18 : excludesLive 33554400 23776736 10 rb18 :=
+  excludesLive_of_raw (U := 744128) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb276
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp19 : excludesLive 33554400 23776736 10 rb19 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb304
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp20 : excludesLive 33554400 23776736 10 rb20 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb338
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp21 : excludesLive 33554400 23776736 10 rb21 :=
+  excludesLive_of_raw (U := 7576576) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb340
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp22 : excludesLive 33554400 23776736 10 rb22 :=
+  excludesLive_of_raw (U := 7576576) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb342
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp23 : excludesLive 33554400 23776736 10 rb23 :=
+  excludesLive_of_raw (U := 20546144) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb344
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp24 : excludesLive 33554400 23776736 10 rb24 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb372
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp25 : excludesLive 33554400 23776736 10 rb25 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (raw_shrink hb47 (by decide +kernel) (by decide))
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp26 : excludesLive 33554400 23776736 10 rb26 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (raw_shrink hb111 (by decide +kernel) (by decide))
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp27 : excludesLive 33554400 23776736 10 rb27 :=
+  excludesLive_of_raw (U := 24895200) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (raw_shrink hb156 (by decide +kernel) (by decide))
+set_option maxRecDepth 150000 in
+set_option maxHeartbeats 0 in
+lemma hp28 : excludesLive 33554400 23776736 10 rb28 :=
+  excludesLive_of_raw (U := 1014720) (B := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hb377
+def markedBanks : List (List ℕ) := [rb0, rb1, rb2, rb3, rb4, rb5, rb6, rb7, rb8, rb10, rb11, rb12, rb13, rb14, rb15, rb16, rb17, rb18, rb19, rb20, rb21, rb22, rb23, rb24, rb25, rb26, rb27, rb28]
+def marked (xs : List ℕ) : Bool := markedBanks.contains xs
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma pin_sound : ∀ xs, marked xs = true → excludesLive 33554400 23776736 10 xs := by
+  intro xs hit
+  have belongs := List.contains_iff_mem.mp hit
+  change xs ∈ markedBanks at belongs
+  simp only [markedBanks, List.mem_cons, List.not_mem_nil, or_false] at belongs
+  rcases belongs with eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn | eqn
+  · subst xs; exact hp0
+  · subst xs; exact hp1
+  · subst xs; exact hp2
+  · subst xs; exact hp3
+  · subst xs; exact hp4
+  · subst xs; exact hp5
+  · subst xs; exact hp6
+  · subst xs; exact hp7
+  · subst xs; exact hp8
+  · subst xs; exact hp10
+  · subst xs; exact hp11
+  · subst xs; exact hp12
+  · subst xs; exact hp13
+  · subst xs; exact hp14
+  · subst xs; exact hp15
+  · subst xs; exact hp16
+  · subst xs; exact hp17
+  · subst xs; exact hp18
+  · subst xs; exact hp19
+  · subst xs; exact hp20
+  · subst xs; exact hp21
+  · subst xs; exact hp22
+  · subst xs; exact hp23
+  · subst xs; exact hp24
+  · subst xs; exact hp25
+  · subst xs; exact hp26
+  · subst xs; exact hp27
+  · subst xs; exact hp28
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma left_list : (states38.filter (fun s => !(marked (s.ws.map W.tt)))) = root38_9 ++ root38_29 := by rfl
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma left_search : (states38.filter (fun s => !(marked (s.ws.map W.tt)))).all search38 = true := by
+  rw [left_list]
+  simp only [List.all_append, part38_9, part38_29, Bool.and_true]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower38 : SubRefute 33554400 10 := prove_mixed (pin := marked) metadata38 (ball_cons lower8 (ball_cons lower15 (ball_cons lower20 (ball_cons lower29 (ball_cons lower30 (ball_cons lower31 (ball_cons lower32 (ball_cons lower33 (ball_cons lower1 (ball_cons lower10 (ball_cons lower17 (ball_cons lower3 (ball_cons lower12 (ball_cons lower18 (ball_cons lower6 (ball_cons lower13 (ball_cons lower19 (ball_cons lower22 (ball_cons lower16 (ball_cons lower0 (ball_cons lower9 (ball_cons lower11 (ball_cons lower2 (ball_cons lower14 (ball_cons lower4 (ball_cons lower5 (ball_cons lower7 (ball_cons lower21 (ball_cons lower34 (ball_cons lower23 (ball_cons lower24 (ball_cons lower35 (ball_cons lower25 (ball_cons lower36 (ball_cons lower37 (ball_cons lower26 ball_nil)))))))))))))))))))))))))))))))))))) pin_sound left_search
+
 def swapIndex (i j u : ℕ) : ℕ := if u=i then j else if u=j then i else u
 
 def swapWord (i j n : ℕ) : ℕ :=
@@ -4153,821 +6282,6 @@ theorem renamed_lower {p : List (ℕ × ℕ)} {M D k : ℕ}
   rw [mask,tar] at mapped
   exact lower (build_subset mapped inputs)
 
-theorem nextChunk {β : Type} {l : List β} {f : β → Bool} {s : ℕ} (n : ℕ)
-    (h : ((l.drop s).take n).all f = true) (tail : (l.drop (s+n)).all f = true) :
-    (l.drop s).all f = true := all_next l f s n h tail
-
-def iw0 : List W := [
-  ⟨0x340, 0xff, 0x11111, 0xee, 0x111ee, 0x0, 0x0, 0x0⟩,
-  ⟨0x6800, 0xff00, 0x22222, 0xdd00, 0x2dd22, 0x0, 0x0, 0x0⟩,
-  ⟨0xd0000, 0xf0000, 0xccccc, 0x30000, 0x3cccc, 0x0, 0x0, 0x0⟩,
-  ⟨0x10840, 0xf0f, 0x44444, 0xb0b, 0x44b4b, 0x0, 0x0, 0x0⟩,
-  ⟨0x42100, 0xf0, 0xaaaaa, 0x50, 0xaaa5a, 0x0, 0x0, 0x0⟩,
-  ⟨0x84200, 0xff000, 0x11111, 0xee000, 0xee111, 0x0, 0x0, 0x0⟩]
-abbrev search0 (s : St) : Bool := !noptF 879424 543040 336384 0xfffff 0x0 5 s.ls s.pz s.ws
-abbrev states0 : List St := (iw0.sublists.filter (okRoot 0xfffff 0x0 0x0 5)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata0 : checkNode 879424 543040 336384 0xfffff 0x0 0x0 5 [] iw0 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed0 : states0.all search0 = true := by decide +kernel
-lemma lower0 : SubRefute 879424 5 := prove_submat metadata0 ball_nil closed0
-def iw1 : List W := [
-  ⟨0x360, 0xfff, 0x11111111, 0xeee, 0x11111eee, 0x0, 0x0, 0x0⟩,
-  ⟨0x6c00, 0xfff000, 0x22222222, 0xddd000, 0x22ddd222, 0x0, 0x0, 0x0⟩,
-  ⟨0xd8000, 0xff000000, 0xcccccccc, 0x33000000, 0x33cccccc, 0x0, 0x0, 0x0⟩,
-  ⟨0x8420, 0xf00f00f, 0x0, 0xf00f00f, 0xf00f00f, 0x1, 0x0, 0x1⟩,
-  ⟨0x10840, 0xf00f0, 0x44444444, 0xb00b0, 0x444b44b4, 0x0, 0x0, 0x0⟩,
-  ⟨0x42100, 0xf00, 0xaaaaaaaa, 0x500, 0xaaaaa5aa, 0x0, 0x0, 0x0⟩,
-  ⟨0x84200, 0xf0f00000, 0x11111111, 0xe0e00000, 0xe1e11111, 0x0, 0x0, 0x0⟩]
-abbrev search1 (s : St) : Bool := !noptF 913248 576864 336384 0xffffffff 0x20 6 s.ls s.pz s.ws
-abbrev states1 : List St := (iw1.sublists.filter (okRoot 0xffffffff 0x20 0x20 6)).map (fun l => ⟨0, Nat.sub 0x20 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata1 : checkNode 913248 576864 336384 0xffffffff 0x20 0x20 6 [(879424,6)] iw1 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed1 : states1.all search1 = true := by decide +kernel
-lemma lower1 : SubRefute 913248 6 := prove_submat metadata1 (ball_cons lower0 ball_nil) closed1
-def rename3 : List (ℕ × ℕ) := [(0,1), (5,6), (10,11), (15,21), (16,20), (17,22), (18,23), (19,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower3 : SubRefute 28340064 6 :=
-  renamed_lower (p := rename3) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
-def iw4 : List W := [
-  ⟨0x260, 0x3f, 0x9249, 0x36, 0x9276, 0x0, 0x0, 0x0⟩,
-  ⟨0x98000, 0xfc0, 0x12492, 0xb40, 0x12b52, 0x0, 0x0, 0x0⟩,
-  ⟨0x1300000, 0x3f000, 0x24924, 0x1b000, 0x1b924, 0x0, 0x0, 0x0⟩,
-  ⟨0x108020, 0x1c7, 0x24924, 0xc3, 0x248e3, 0x0, 0x0, 0x0⟩,
-  ⟨0x210040, 0x7038, 0x12492, 0x5028, 0x154aa, 0x0, 0x0, 0x0⟩,
-  ⟨0x1080200, 0x38e00, 0x9249, 0x30c00, 0x31c49, 0x0, 0x0, 0x0⟩]
-abbrev search4 (s : St) : Bool := !noptF 20546144 19431520 1114624 0x3ffff 0x0 5 s.ls s.pz s.ws
-abbrev states4 : List St := (iw4.sublists.filter (okRoot 0x3ffff 0x0 0x0 5)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata4 : checkNode 20546144 19431520 1114624 0x3ffff 0x0 0x0 5 [] iw4 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed4 : states4.all search4 = true := by decide +kernel
-lemma lower4 : SubRefute 20546144 5 := prove_submat metadata4 ball_nil closed4
-def rename5 : List (ℕ × ℕ) := [(0,1), (5,6), (10,16), (10,20), (10,11), (10,15), (10,21), (12,17), (12,22), (13,18), (13,23), (14,19), (14,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower5 : SubRefute 27034400 5 :=
-  renamed_lower (p := rename5) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower0
-def iw6 : List W := [
-  ⟨0x360, 0x7fff, 0x42108421, 0x7bde, 0x4210fbde, 0x0, 0x0, 0x0⟩,
-  ⟨0xd8000, 0x1ff8000, 0x18c6318c6, 0x19c8000, 0x18d9c98c6, 0x0, 0x0, 0x0⟩,
-  ⟨0x1b00000, 0x7fe000000, 0x6318c6318, 0x1ce000000, 0x1cf8c6318, 0x0, 0x0, 0x0⟩,
-  ⟨0x108020, 0xf801f, 0x210842108, 0xb8017, 0x2108ba117, 0x0, 0x0, 0x0⟩,
-  ⟨0x210040, 0x3e0003e0, 0x84210842, 0x3a0003a0, 0xba210ba2, 0x40, 0x0, 0x40⟩,
-  ⟨0x840100, 0x7c00, 0x5294a5294, 0x2c00, 0x5294a2e94, 0x1, 0x0, 0x1⟩,
-  ⟨0x1080200, 0x7c1f00000, 0x42108421, 0x781e00000, 0x783e08421, 0x0, 0x0, 0x0⟩]
-abbrev search6 (s : St) : Bool := !noptF 29197152 19431776 9765376 0x7ffffffff 0x820 6 s.ls s.pz s.ws
-abbrev states6 : List St := (iw6.sublists.filter (okRoot 0x7ffffffff 0x820 0x820 6)).map (fun l => ⟨0, Nat.sub 0x820 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata6 : checkNode 29197152 19431776 9765376 0x7ffffffff 0x820 0x820 6 [(20546144,6), (27034400,6)] iw6 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed6 : states6.all search6 = true := by decide +kernel
-lemma lower6 : SubRefute 29197152 6 := prove_submat metadata6 (ball_cons lower4 (ball_cons lower5 ball_nil)) closed6
-def rename2 : List (ℕ × ℕ) := [(0,1), (5,6), (10,11), (15,21), (16,20), (17,22), (18,23), (19,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower2 : SubRefute 26240800 5 :=
-  renamed_lower (p := rename2) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower0
-def rename7 : List (ℕ × ℕ) := [(10,20), (11,21), (12,22), (13,23), (14,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower7 : SubRefute 28115776 5 :=
-  renamed_lower (p := rename7) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower0
-def iw8 : List W := [
-  ⟨0x360, 0x3ffff, 0x41041041041041, 0x3efbe, 0x4104104107efbe, 0x0, 0x0, 0x0⟩,
-  ⟨0x6c00, 0xffffc0000, 0x82082082082082, 0xf7df40000, 0x82082f7df42082, 0x41040001000, 0x0, 0x41040001000⟩,
-  ⟨0xd8000, 0xfff000000000, 0x30c30c30c30c30c, 0xcf3000000000, 0x30ccf330c30c30c, 0x1000040, 0x0, 0x1000040⟩,
-  ⟨0x1b00000, 0xfff000000000000, 0xc30c30c30c30c30, 0x3cf000000000000, 0x3cfc30c30c30c30, 0x40001, 0x0, 0x40001⟩,
-  ⟨0x108420, 0x3f000fc003f, 0x410410410410410, 0x2f000bc002f, 0x41042f410bd042f, 0x40000040000, 0x0, 0x40000040000⟩,
-  ⟨0x210840, 0x3f00003f000fc0, 0x104104104104104, 0x3b00003b000ec0, 0x13b10413b104ec4, 0x1001000000, 0x0, 0x1001000000⟩,
-  ⟨0x842100, 0x3f000, 0xaaaaaaaaaaaaaaa, 0x15000, 0xaaaaaaaaaa95aaa, 0x40000000, 0x0, 0x40000000⟩,
-  ⟨0x1084200, 0xfc0fc0fc0000000, 0x41041041041041, 0xf80f80f80000000, 0xf81f81f81041041, 0x0, 0x0, 0x0⟩]
-abbrev search8 (s : St) : Bool := !noptF 29224800 19451232 9773568 0xfffffffffffffff 0x820820820820 8 s.ls s.pz s.ws
-abbrev states8 : List St := (iw8.sublists.filter (okRoot 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8)).map (fun l => ⟨0, Nat.sub 0x8a28a28a1861 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata8 : checkNode 29224800 19451232 9773568 0xfffffffffffffff 0x820820820820 0x8a28a28a1861 8 [(913248,7), (28340064,7), (29197152,7), (879424,6), (26240800,6), (20546144,6), (27034400,6), (28115776,6)] iw8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_0 : ((states8.drop 0).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_3 : ((states8.drop 3).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_6 : ((states8.drop 6).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_9 : ((states8.drop 9).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_12 : ((states8.drop 12).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_15 : ((states8.drop 15).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_18 : ((states8.drop 18).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_21 : ((states8.drop 21).take 3).all search8 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma part8_24 : (states8.drop 24).all search8 = true := by decide +kernel
-lemma closed8 : states8.all search8 = true := by
-  apply all_first states8 search8 3 part8_0
-  apply all_next states8 search8 3 3 part8_3
-  apply all_next states8 search8 6 3 part8_6
-  apply all_next states8 search8 9 3 part8_9
-  apply all_next states8 search8 12 3 part8_12
-  apply all_next states8 search8 15 3 part8_15
-  apply all_next states8 search8 18 3 part8_18
-  apply all_next states8 search8 21 3 part8_21
-  exact part8_24
-lemma lower8 : SubRefute 29224800 8 := prove_submat metadata8 (ball_cons lower1 (ball_cons lower3 (ball_cons lower6 (ball_cons lower0 (ball_cons lower2 (ball_cons lower4 (ball_cons lower5 (ball_cons lower7 ball_nil)))))))) closed8
-def rename15 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower15 : SubRefute 31389600 8 :=
-  renamed_lower (p := rename15) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower8
-def rename20 : List (ℕ × ℕ) := [(0,1), (0,2), (5,6), (5,7), (10,21), (10,17), (11,22), (11,15), (12,20), (12,16), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower20 : SubRefute 32472000 8 :=
-  renamed_lower (p := rename20) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower8
-def rename21 : List (ℕ × ℕ) := [(2,3), (2,4), (5,10), (6,11), (7,13), (7,9), (7,12), (7,8), (7,14), (17,18), (17,19), (22,23), (22,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower21 : SubRefute 7576576 5 :=
-  renamed_lower (p := rename21) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower4
-def iw22 : List W := [
-  ⟨0x3c00, 0xfff, 0xc30c30c3, 0xf3c, 0xc30c3f3c, 0x0, 0x0, 0x0⟩,
-  ⟨0x78000, 0xfff000, 0x30c30c30c, 0xcf3000, 0x30ccf330c, 0x0, 0x0, 0x0⟩,
-  ⟨0xf00000, 0xfff000000, 0xc30c30c30, 0x3cf000000, 0x3cfc30c30, 0x0, 0x0, 0x0⟩,
-  ⟨0x108400, 0x3f03f, 0x410410410, 0x2f02f, 0x41042f42f, 0x0, 0x0, 0x0⟩,
-  ⟨0x210800, 0x3f000fc0, 0x104104104, 0x3b000ec0, 0x13b104ec4, 0x0, 0x0, 0x0⟩,
-  ⟨0x421000, 0xfc0fc0000, 0x41041041, 0xf80f80000, 0xf81f81041, 0x0, 0x0, 0x0⟩,
-  ⟨0x842000, 0x0, 0xaaaaaaaaa, 0x0, 0xaaaaaaaaa, 0x1, 0x0, 0x1⟩]
-abbrev search22 (s : St) : Bool := !noptF 16235520 6458368 9777152 0xfffffffff 0x20 6 s.ls s.pz s.ws
-abbrev states22 : List St := (iw22.sublists.filter (okRoot 0xfffffffff 0x20 0x20 6)).map (fun l => ⟨0, Nat.sub 0x20 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata22 : checkNode 16235520 6458368 9777152 0xfffffffff 0x20 0x20 6 [(7576576,6)] iw22 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed22 : states22.all search22 = true := by decide +kernel
-lemma lower22 : SubRefute 16235520 6 := prove_submat metadata22 (ball_cons lower21 ball_nil) closed22
-def iw23 : List W := [
-  ⟨0xe0, 0x1ff, 0x0, 0x1ff, 0x1ff, 0x0, 0x0, 0x0⟩,
-  ⟨0x1c00, 0x7e00, 0x1249249, 0x6c00, 0x124ec49, 0x0, 0x0, 0x0⟩,
-  ⟨0x38000, 0x1f8000, 0x2492492, 0x168000, 0x256a492, 0x0, 0x0, 0x0⟩,
-  ⟨0x700000, 0x7e00000, 0x4924924, 0x3600000, 0x3724924, 0x0, 0x0, 0x0⟩,
-  ⟨0x108420, 0x38e07, 0x4924924, 0x18603, 0x491c723, 0x0, 0x0, 0x0⟩,
-  ⟨0x210840, 0xe07038, 0x2492492, 0xa05028, 0x2a954aa, 0x0, 0x0, 0x0⟩,
-  ⟨0x421080, 0x71c01c0, 0x1249249, 0x6180180, 0x6389389, 0x0, 0x0, 0x0⟩]
-abbrev search23 (s : St) : Bool := !noptF 7576800 6458592 1118208 0x7ffffff 0x0 5 s.ls s.pz s.ws
-abbrev states23 : List St := (iw23.sublists.filter (okRoot 0x7ffffff 0x0 0x0 5)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata23 : checkNode 7576800 6458592 1118208 0x7ffffff 0x0 0x0 5 [] iw23 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed23 : states23.all search23 = true := by decide +kernel
-lemma lower23 : SubRefute 7576800 5 := prove_submat metadata23 ball_nil closed23
-def iw24 : List W := [
-  ⟨0x160, 0x7fff, 0x0, 0x7fff, 0x7fff, 0x0, 0x0, 0x0⟩,
-  ⟨0x2c00, 0x1ff8000, 0x42108421, 0x1ef0000, 0x43ef0421, 0x0, 0x0, 0x0⟩,
-  ⟨0x58000, 0x3e000000, 0x18c6318c6, 0x32000000, 0x1b26318c6, 0x0, 0x0, 0x0⟩,
-  ⟨0xb00000, 0x7c0000000, 0x6318c6318, 0x1c0000000, 0x1f18c6318, 0x0, 0x0, 0x0⟩,
-  ⟨0x108420, 0x3e0f801f, 0x210842108, 0x2e0b8017, 0x22e8ba117, 0x0, 0x0, 0x0⟩,
-  ⟨0x210840, 0x7c1f003e0, 0x84210842, 0x741d003a0, 0x745d10ba2, 0x0, 0x0, 0x0⟩,
-  ⟨0x842100, 0x7c00, 0x56b5ad6b5, 0x2800, 0x56b5aaab5, 0x0, 0x0, 0x0⟩]
-abbrev search24 (s : St) : Bool := !noptF 11906400 2133344 9773056 0x7ffffffff 0x0 5 s.ls s.pz s.ws
-abbrev states24 : List St := (iw24.sublists.filter (okRoot 0x7ffffffff 0x0 0x0 5)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata24 : checkNode 11906400 2133344 9773056 0x7ffffffff 0x0 0x0 5 [] iw24 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed24 : states24.all search24 = true := by decide +kernel
-lemma lower24 : SubRefute 11906400 5 := prove_submat metadata24 ball_nil closed24
-def rename25 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower25 : SubRefute 14071200 5 :=
-  renamed_lower (p := rename25) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower24
-def rename26 : List (ℕ × ℕ) := [(0,1), (0,2), (5,6), (5,7), (10,21), (10,17), (11,22), (11,15), (12,20), (12,16), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower26 : SubRefute 15153600 5 :=
-  renamed_lower (p := rename26) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower24
-def iw27 : List W := [
-  ⟨0xc0, 0xf, 0x0, 0xf, 0xf, 0x0, 0x0, 0x0⟩,
-  ⟨0x1800, 0x30, 0x55, 0x20, 0x65, 0x0, 0x0, 0x0⟩,
-  ⟨0x30000, 0xc0, 0xaa, 0x40, 0x6a, 0x0, 0x0, 0x0⟩,
-  ⟨0x10840, 0x33, 0xaa, 0x11, 0x99, 0x0, 0x0, 0x0⟩,
-  ⟨0x21080, 0xcc, 0x55, 0x88, 0x99, 0x0, 0x0, 0x0⟩]
-abbrev search27 (s : St) : Bool := !noptF 202944 133312 69632 0xff 0x0 3 s.ls s.pz s.ws
-abbrev states27 : List St := (iw27.sublists.filter (okRoot 0xff 0x0 0x0 3)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata27 : checkNode 202944 133312 69632 0xff 0x0 0x0 3 [] iw27 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed27 : states27.all search27 = true := by decide +kernel
-lemma lower27 : SubRefute 202944 3 := prove_submat metadata27 ball_nil closed27
-def rename28 : List (ℕ × ℕ) := [(0,1), (5,6), (10,11), (15,21), (16,20), (17,22), (18,23), (19,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower28 : SubRefute 5248160 3 :=
-  renamed_lower (p := rename28) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower27
-def iw29 : List W := [
-  ⟨0x1e0, 0xffffff, 0x0, 0xffffff, 0xffffff, 0x41, 0x0, 0x41⟩,
-  ⟨0x3c00, 0xfff000000, 0xc30c30c30c30c3, 0xf3c000000, 0xc30c3f3c0c30c3, 0x0, 0x0, 0x0⟩,
-  ⟨0x78000, 0xfff000000000, 0x30c30c30c30c30c, 0xcf3000000000, 0x30ccf330c30c30c, 0x40000000000, 0x0, 0x40000000000⟩,
-  ⟨0xf00000, 0xfff000000000000, 0xc30c30c30c30c30, 0x3cf000000000000, 0x3cfc30c30c30c30, 0x1000000000, 0x0, 0x1000000000⟩,
-  ⟨0x108420, 0x3f03f00003f, 0x410410410410410, 0x2f02f00002f, 0x41042f42f41042f, 0x1040000000, 0x0, 0x1040000000⟩,
-  ⟨0x210840, 0x3f000fc0000fc0, 0x104104104104104, 0x3b000ec0000ec0, 0x13b104ec4104ec4, 0x40001000000, 0x0, 0x40001000000⟩,
-  ⟨0x421080, 0xfc0fc000003f000, 0x41041041041041, 0xf80f8000003e000, 0xf81f8104107e041, 0x40000, 0x0, 0x40000⟩,
-  ⟨0x842100, 0xfc0000, 0xaaaaaaaaaaaaaaa, 0x540000, 0xaaaaaaaaa56aaaa, 0x41000001040, 0x0, 0x41000001040⟩]
-abbrev search29 (s : St) : Bool := !noptF 16236000 6458848 9777152 0xfffffffffffffff 0x820820820820 7 s.ls s.pz s.ws
-abbrev states29 : List St := (iw29.sublists.filter (okRoot 0xfffffffffffffff 0x820820820820 0x8e3861861860 7)).map (fun l => ⟨0, Nat.sub 0x8e3861861860 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata29 : checkNode 16236000 6458848 9777152 0xfffffffffffffff 0x820820820820 0x8e3861861860 7 [(16235520,7), (7576576,6), (7576800,6), (11906400,6), (14071200,6), (15153600,6), (202944,4), (5248160,4)] iw29 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed29 : states29.all search29 = true := by decide +kernel
-lemma lower29 : SubRefute 16236000 7 := prove_submat metadata29 (ball_cons lower22 (ball_cons lower21 (ball_cons lower23 (ball_cons lower24 (ball_cons lower25 (ball_cons lower26 (ball_cons lower27 (ball_cons lower28 ball_nil)))))))) closed29
-def rename16 : List (ℕ × ℕ) := [(0,1), (0,2), (5,6), (5,7), (10,21), (10,17), (11,22), (11,15), (12,20), (12,16), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower16 : SubRefute 744128 5 :=
-  renamed_lower (p := rename16) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower4
-def rename11 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower11 : SubRefute 22042272 5 :=
-  renamed_lower (p := rename11) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower4
-def iw30 : List W := [
-  ⟨0x2e0, 0xfff, 0x111111111111, 0xeee, 0x111111111eee, 0x0, 0x0, 0x0⟩,
-  ⟨0x5c00, 0xfff000, 0x222222222222, 0xddd000, 0x222222ddd222, 0x1000, 0x0, 0x1000⟩,
-  ⟨0xb8000, 0xfff000000, 0x444444444444, 0xbbb000000, 0x444bbb444444, 0x40, 0x0, 0x40⟩,
-  ⟨0x1700000, 0xfff000000000, 0x888888888888, 0x777000000000, 0x777888888888, 0x1, 0x0, 0x1⟩,
-  ⟨0x108420, 0xf00f00f, 0x888888888888, 0x7007007, 0x888887887887, 0x1, 0x0, 0x1⟩,
-  ⟨0x210840, 0xf0000f00f0, 0x444444444444, 0xb0000b00b0, 0x44b4444b44b4, 0x40, 0x0, 0x40⟩,
-  ⟨0x421080, 0xf00f0000f00, 0x222222222222, 0xd00d0000d00, 0x2d22d2222d22, 0x1000, 0x0, 0x1000⟩,
-  ⟨0x1084200, 0xf00f00f00000, 0x111111111111, 0xe00e00e00000, 0xe11e11e11111, 0x0, 0x0, 0x0⟩]
-abbrev search30 (s : St) : Bool := !noptF 24895200 23776480 1118720 0xffffffffffff 0x20820 7 s.ls s.pz s.ws
-abbrev states30 : List St := (iw30.sublists.filter (okRoot 0xffffffffffff 0x20820 0x21861 7)).map (fun l => ⟨0, Nat.sub 0x21861 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata30 : checkNode 24895200 23776480 1118720 0xffffffffffff 0x20820 0x21861 7 [(744128,6), (22042272,6), (20546144,6)] iw30 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed30 : states30.all search30 = true := by decide +kernel
-lemma lower30 : SubRefute 24895200 7 := prove_submat metadata30 (ball_cons lower16 (ball_cons lower11 (ball_cons lower4 ball_nil))) closed30
-def iw31 : List W := [
-  ⟨0x3e0, 0xfffff, 0x210842108421, 0xf7bde, 0x2108421f7bde, 0x0, 0x0, 0x0⟩,
-  ⟨0x7c00, 0x7fff00000, 0xc6318c6318c6, 0x673900000, 0xc636739318c6, 0x0, 0x0, 0x0⟩,
-  ⟨0xf8000, 0x3fff800000000, 0x318c6318c6318, 0xe73800000000, 0xe73e318c6318, 0x0, 0x0, 0x0⟩,
-  ⟨0x8420, 0xf801f0001f, 0x0, 0xf801f0001f, 0xf801f0001f, 0x40, 0x0, 0x40⟩,
-  ⟨0x10840, 0x3e0003e0, 0x1084210842108, 0x2e0002e0, 0x108422e8422e8, 0x0, 0x0, 0x0⟩,
-  ⟨0x21080, 0x1f0000007c00, 0x421084210842, 0x1d0000007400, 0x5d1084217442, 0x1, 0x0, 0x1⟩,
-  ⟨0x42100, 0xf8000, 0x294a5294a5294, 0x58000, 0x294a52945d294, 0x40, 0x0, 0x40⟩,
-  ⟨0x84200, 0x3e007c0000000, 0x210842108421, 0x3c00780000000, 0x3c10f82108421, 0x0, 0x0, 0x0⟩]
-abbrev search31 (s : St) : Bool := !noptF 1048544 708064 340480 0x3ffffffffffff 0x820 7 s.ls s.pz s.ws
-abbrev states31 : List St := (iw31.sublists.filter (okRoot 0x3ffffffffffff 0x820 0x860 7)).map (fun l => ⟨0, Nat.sub 0x860 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata31 : checkNode 1048544 708064 340480 0x3ffffffffffff 0x820 0x860 7 [(913248,7), (744128,6)] iw31 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed31 : states31.all search31 = true := by decide +kernel
-lemma lower31 : SubRefute 1048544 7 := prove_submat metadata31 (ball_cons lower1 (ball_cons lower16 ball_nil)) closed31
-def rename32 : List (ℕ × ℕ) := [(0,1), (5,6), (10,11), (15,21), (16,20), (17,22), (18,23), (19,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower32 : SubRefute 32538592 7 :=
-  renamed_lower (p := rename32) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower31
-def rename33 : List (ℕ × ℕ) := [(0,2), (0,1), (5,7), (5,6), (10,17), (10,21), (11,15), (11,22), (12,16), (12,20), (13,18), (13,23), (14,19), (14,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower33 : SubRefute 33522656 7 :=
-  renamed_lower (p := rename33) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower31
-def rename10 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower10 : SubRefute 980896 6 :=
-  renamed_lower (p := rename10) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
-def rename17 : List (ℕ × ℕ) := [(0,1), (0,2), (5,6), (5,7), (10,21), (10,17), (11,22), (11,15), (12,20), (12,16), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower17 : SubRefute 1014720 6 :=
-  renamed_lower (p := rename17) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower6
-def rename12 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower12 : SubRefute 30439328 6 :=
-  renamed_lower (p := rename12) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower6
-def rename18 : List (ℕ × ℕ) := [(0,1), (0,2), (5,6), (5,7), (10,21), (10,17), (11,22), (11,15), (12,20), (12,16), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower18 : SubRefute 31488960 6 :=
-  renamed_lower (p := rename18) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
-def rename13 : List (ℕ × ℕ) := [(0,2), (0,1), (5,7), (5,6), (10,17), (10,21), (11,15), (11,22), (12,16), (12,20), (13,18), (13,23), (14,19), (14,24)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower13 : SubRefute 31359904 6 :=
-  renamed_lower (p := rename13) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
-def rename19 : List (ℕ × ℕ) := [(0,2), (5,7), (10,22), (11,21), (12,20), (13,23), (14,24), (15,17)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower19 : SubRefute 32441280 6 :=
-  renamed_lower (p := rename19) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
-def rename9 : List (ℕ × ℕ) := [(1,2), (6,7), (10,15), (11,17), (12,16), (13,18), (14,19), (21,22)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower9 : SubRefute 947072 5 :=
-  renamed_lower (p := rename9) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower0
-def rename14 : List (ℕ × ℕ) := [(1,2), (6,7), (10,20), (10,15), (11,22), (11,16), (11,12), (11,21), (11,17), (13,23), (13,18), (14,24), (14,19)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower14 : SubRefute 29389696 5 :=
-  renamed_lower (p := rename14) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower0
-def iw34 : List W := [
-  ⟨0x7c00, 0x3ffff, 0x30c30c30c30c3, 0x3cf3c, 0x30c30c30fcf3c, 0x0, 0x0, 0x0⟩,
-  ⟨0xf8000, 0xffffc0000, 0xc30c30c30c30c, 0xcf3cc0000, 0xc30ccf3ccc30c, 0x0, 0x0, 0x0⟩,
-  ⟨0x1f00000, 0x3ffff000000000, 0x30c30c30c30c30, 0xf3cf000000000, 0xf3cfc30c30c30, 0x0, 0x0, 0x0⟩,
-  ⟨0x108400, 0xfc003f, 0x10410410410410, 0xbc002f, 0x10410410bd042f, 0x0, 0x0, 0x0⟩,
-  ⟨0x210800, 0x3f000000fc0, 0x4104104104104, 0x3b000000ec0, 0x413b104104ec4, 0x0, 0x0, 0x0⟩,
-  ⟨0x421000, 0xfc003f000000, 0x1041041041041, 0xf8003e000000, 0x1f8107e041041, 0x0, 0x0, 0x0⟩,
-  ⟨0x842000, 0x0, 0x2aaaaaaaaaaaaa, 0x0, 0x2aaaaaaaaaaaaa, 0x1, 0x0, 0x1⟩,
-  ⟨0x1084000, 0x3f000fc003f000, 0x0, 0x3f000fc003f000, 0x3f000fc003f000, 0x1, 0x0, 0x1⟩]
-abbrev search34 (s : St) : Bool := !noptF 33553408 23776256 9777152 0x3fffffffffffff 0x20 6 s.ls s.pz s.ws
-abbrev states34 : List St := (iw34.sublists.filter (okRoot 0x3fffffffffffff 0x20 0x20 6)).map (fun l => ⟨0, Nat.sub 0x20 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata34 : checkNode 33553408 23776256 9777152 0x3fffffffffffff 0x20 0x20 6 [(7576576,6)] iw34 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed34 : states34.all search34 = true := by decide +kernel
-lemma lower34 : SubRefute 33553408 6 := prove_submat metadata34 (ball_cons lower21 ball_nil) closed34
-def rename35 : List (ℕ × ℕ) := [(2,4), (2,3), (5,10), (6,11), (7,14), (7,8), (7,12), (7,9), (7,13), (17,19), (17,18), (22,24), (22,23)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower35 : SubRefute 20565600 5 :=
-  renamed_lower (p := rename35) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower23
-def rename36 : List (ℕ × ℕ) := [(1,2), (1,4), (1,3), (5,15), (5,10), (6,17), (6,14), (6,8), (6,16), (6,12), (6,9), (6,18), (6,11), (6,7), (6,19), (6,13), (21,22), (21,24), (21,23)]
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma lower36 : SubRefute 22730400 5 :=
-  renamed_lower (p := rename36) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower23
-def iw37 : List W := [
-  ⟨0x320, 0x3ff, 0x42108421, 0x3de, 0x421087de, 0x0, 0x0, 0x0⟩,
-  ⟨0x6400, 0xffc00, 0x84210842, 0xef400, 0x842ef442, 0x0, 0x0, 0x0⟩,
-  ⟨0xc8000, 0x3ff00000, 0x108421084, 0x37b00000, 0x137b21084, 0x0, 0x0, 0x0⟩,
-  ⟨0x1900000, 0x7c0000000, 0x6318c6318, 0x1c0000000, 0x1f18c6318, 0x0, 0x0, 0x0⟩,
-  ⟨0x108420, 0x1f07c1f, 0x210842108, 0x1705c17, 0x211745d17, 0x0, 0x0, 0x0⟩,
-  ⟨0x842100, 0x3e0, 0x5ad6b5ad6, 0x120, 0x5ad6b5936, 0x0, 0x0, 0x0⟩,
-  ⟨0x1084200, 0x7fe0f8000, 0x42108421, 0x7bc0f0000, 0x7bc1f0421, 0x0, 0x0, 0x0⟩]
-abbrev search37 (s : St) : Bool := !noptF 27060000 17351968 9708032 0x7ffffffff 0x0 5 s.ls s.pz s.ws
-abbrev states37 : List St := (iw37.sublists.filter (okRoot 0x7ffffffff 0x0 0x0 5)).map (fun l => ⟨0, Nat.sub 0x0 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata37 : checkNode 27060000 17351968 9708032 0x7ffffffff 0x0 0x0 5 [] iw37 = true := by decide +kernel
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma closed37 : states37.all search37 = true := by decide +kernel
-lemma lower37 : SubRefute 27060000 5 := prove_submat metadata37 ball_nil closed37
-def iw38 : List W := [
-  ⟨0x3e0, 0xfffffff, 0x1020408102040810204081, 0xfdfbf7e, 0x102040810204081fdfbf7e, 0x1040000000000000040000000000000000000000000, 0x0, 0x1040000000000000040000000000000000000000000⟩,
-  ⟨0x7c00, 0x1fffff0000000, 0x60c183060c183060c18306, 0x1e7cf90000000, 0x60c183060de7cf90c18306, 0x1041000000000001041000000000040000000000, 0x0, 0x1041000000000001041000000000040000000000⟩,
-  ⟨0xf8000, 0x3ffffe000000000000, 0x183060c183060c183060c18, 0x33e7ce000000000000, 0x1830633e7ce60c183060c18, 0x41040000000000041040000001000000000, 0x0, 0x41040000000000041040000001000000000⟩,
-  ⟨0x1f00000, 0x7ffffc00000000000000000, 0x60c183060c183060c183060, 0x1f3e7c00000000000000000, 0x1f3e7f060c183060c183060, 0x1041000000000001041000040000000, 0x0, 0x1041000000000001041000040000000⟩,
-  ⟨0x108420, 0xfe0007f000007f, 0x20408102040810204081020, 0xbe0005f000005f, 0x204081020be8105f408105f, 0x40000000000001000040001041001000040001000000000001000, 0x0, 0x40000000000001000040001041001000040001000000000001000⟩,
-  ⟨0x210840, 0x1fc0000003f800003f80, 0x8102040810204081020408, 0x1dc0000003b800003b80, 0x811dc4081023b881023b88, 0x1041000000000040041041000000040001000040000000000040, 0x0, 0x1041000000000040041041000000040001000040000000000040⟩,
-  ⟨0x421080, 0xfe0007f000000001fc000, 0x2040810204081020408102, 0xfa0007d000000001f4000, 0x2fa0817d040810205f4102, 0x1000041000001041001000040000001000040001000000000001, 0x0, 0x1000041000001041001000040000001000040001000000000001⟩,
-  ⟨0x842100, 0xfe00000, 0x54a952a54a952a54a952a54, 0x5600000, 0x54a952a54a952a545752a54, 0x40040040040001000040001000000000000000000001000000, 0x0, 0x40040040040001000040001000000000000000000001000000⟩,
-  ⟨0x1084200, 0x7f0003f8001fc0000000000, 0x1020408102040810204081, 0x7e0003f0001f80000000000, 0x7e0207f0103f80810204081, 0x40001001040040000000000000040000000000000000000040000, 0x0, 0x40001001040040000000000000040000000000000000000040000⟩]
-abbrev search38 (s : St) : Bool := !noptF 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10 s.ls s.pz s.ws
-abbrev states38 : List St := (iw38.sublists.filter (okRoot 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 10)).map (fun l => ⟨0, Nat.sub 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 (sumC l), l⟩)
-set_option maxRecDepth 120000 in
-set_option maxHeartbeats 0 in
-lemma metadata38 : checkNode 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9249249249239249249249249248e38e38e38e38e38a28a28a1861 10 [(29224800,9), (31389600,9), (32472000,9), (16236000,8), (24895200,8), (1048544,8), (32538592,8), (33522656,8), (913248,7), (980896,7), (1014720,7), (28340064,7), (30439328,7), (31488960,7), (29197152,7), (31359904,7), (32441280,7), (16235520,7), (744128,6), (879424,6), (947072,6), (22042272,6), (26240800,6), (29389696,6), (20546144,6), (27034400,6), (28115776,6), (7576576,6), (33553408,7), (7576800,6), (11906400,6), (20565600,6), (14071200,6), (22730400,6), (27060000,6), (15153600,6)] iw38 = true := by decide +kernel
-def root38_0 : List St := (states38.drop 0).take 1
-def kids38_0 := (root38_0).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_1 : List St := (states38.drop 1).take 1
-def kids38_1 := (root38_1).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_2 : List St := (states38.drop 2).take 1
-def kids38_2 := (root38_2).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_3 : List St := (states38.drop 3).take 1
-def kids38_3 := (root38_3).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_4 : List St := (states38.drop 4).take 1
-def kids38_4 := (root38_4).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_5 : List St := (states38.drop 5).take 1
-def kids38_5 := (root38_5).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_6 : List St := (states38.drop 6).take 1
-def kids38_6 := (root38_6).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_7 : List St := (states38.drop 7).take 1
-def kids38_7 := (root38_7).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_8 : List St := (states38.drop 8).take 1
-def kids38_8 := (root38_8).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_9 : List St := (states38.drop 9).take 1
-def kids38_9 := (root38_9).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_10 : List St := (states38.drop 10).take 1
-def kids38_10 := (root38_10).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_11 : List St := (states38.drop 11).take 1
-def kids38_11 := (root38_11).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_12 : List St := (states38.drop 12).take 1
-def kids38_12 := (root38_12).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_13 : List St := (states38.drop 13).take 1
-def kids38_13 := (root38_13).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_14 : List St := (states38.drop 14).take 1
-def kids38_14 := (root38_14).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_15 : List St := (states38.drop 15).take 1
-def kids38_15 := (root38_15).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_16 : List St := (states38.drop 16).take 1
-def kids38_16 := (root38_16).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_17 : List St := (states38.drop 17).take 1
-def kids38_17 := (root38_17).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_18 : List St := (states38.drop 18).take 1
-def kids38_18 := (root38_18).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_19 : List St := (states38.drop 19).take 1
-def kids38_19 := (root38_19).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_20 : List St := (states38.drop 20).take 1
-def kids38_20 := (root38_20).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_21 : List St := (states38.drop 21).take 1
-def kids38_21 := (root38_21).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_22 : List St := (states38.drop 22).take 1
-def kids38_22 := (root38_22).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_23 : List St := (states38.drop 23).take 1
-def kids38_23 := (root38_23).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_24 : List St := (states38.drop 24).take 1
-def kids38_24 := (root38_24).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_25 : List St := (states38.drop 25).take 1
-def kids38_25 := (root38_25).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_26 : List St := (states38.drop 26).take 1
-def kids38_26 := (root38_26).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_27 : List St := (states38.drop 27).take 1
-def kids38_27 := (root38_27).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_28 : List St := (states38.drop 28).take 1
-def kids38_28 := (root38_28).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-def root38_29 : List St := (states38.drop 29).take 1
-def kids38_29 := (root38_29).flatMap (kidsL 33554400 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9)
-abbrev smallSearch38 (s : St) := !noptF 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 9 s.ls s.pz s.ws
-
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_0 : kids38_0.all smallSearch38 = true := by
-  apply all_first kids38_0 smallSearch38 2 (by decide +kernel)
-  iterate 11 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_0 : (root38_0).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_0) (by decide +kernel) children38_0
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_1 : kids38_1.all smallSearch38 = true := by
-  apply all_first kids38_1 smallSearch38 2 (by decide +kernel)
-  iterate 11 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_1 : (root38_1).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_1) (by decide +kernel) children38_1
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_2 : kids38_2.all smallSearch38 = true := by
-  apply all_first kids38_2 smallSearch38 2 (by decide +kernel)
-  iterate 11 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_2 : (root38_2).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_2) (by decide +kernel) children38_2
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_3 : kids38_3.all smallSearch38 = true := by
-  apply all_first kids38_3 smallSearch38 2 (by decide +kernel)
-  iterate 12 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_3 : (root38_3).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_3) (by decide +kernel) children38_3
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_4 : kids38_4.all smallSearch38 = true := by
-  apply all_first kids38_4 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_4 : (root38_4).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_4) (by decide +kernel) children38_4
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_5 : kids38_5.all smallSearch38 = true := by
-  apply all_first kids38_5 smallSearch38 2 (by decide +kernel)
-  iterate 12 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_5 : (root38_5).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_5) (by decide +kernel) children38_5
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_6 : kids38_6.all smallSearch38 = true := by
-  apply all_first kids38_6 smallSearch38 2 (by decide +kernel)
-  iterate 12 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_6 : (root38_6).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_6) (by decide +kernel) children38_6
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_7 : kids38_7.all smallSearch38 = true := by
-  apply all_first kids38_7 smallSearch38 2 (by decide +kernel)
-  iterate 12 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_7 : (root38_7).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_7) (by decide +kernel) children38_7
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_8 : kids38_8.all smallSearch38 = true := by
-  apply all_first kids38_8 smallSearch38 2 (by decide +kernel)
-  iterate 9 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_8 : (root38_8).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_8) (by decide +kernel) children38_8
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_9 : kids38_9.all smallSearch38 = true := by
-  apply all_first kids38_9 smallSearch38 2 (by decide +kernel)
-  iterate 18 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_9 : (root38_9).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_9) (by decide +kernel) children38_9
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_10 : kids38_10.all smallSearch38 = true := by
-  apply all_first kids38_10 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_10 : (root38_10).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_10) (by decide +kernel) children38_10
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_11 : kids38_11.all smallSearch38 = true := by
-  apply all_first kids38_11 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_11 : (root38_11).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_11) (by decide +kernel) children38_11
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_12 : kids38_12.all smallSearch38 = true := by
-  apply all_first kids38_12 smallSearch38 2 (by decide +kernel)
-  iterate 18 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_12 : (root38_12).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_12) (by decide +kernel) children38_12
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_13 : kids38_13.all smallSearch38 = true := by
-  apply all_first kids38_13 smallSearch38 2 (by decide +kernel)
-  iterate 14 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_13 : (root38_13).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_13) (by decide +kernel) children38_13
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_14 : kids38_14.all smallSearch38 = true := by
-  apply all_first kids38_14 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_14 : (root38_14).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_14) (by decide +kernel) children38_14
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_15 : kids38_15.all smallSearch38 = true := by
-  apply all_first kids38_15 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_15 : (root38_15).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_15) (by decide +kernel) children38_15
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_16 : kids38_16.all smallSearch38 = true := by
-  apply all_first kids38_16 smallSearch38 2 (by decide +kernel)
-  iterate 18 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_16 : (root38_16).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_16) (by decide +kernel) children38_16
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_17 : kids38_17.all smallSearch38 = true := by
-  apply all_first kids38_17 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_17 : (root38_17).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_17) (by decide +kernel) children38_17
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_18 : kids38_18.all smallSearch38 = true := by
-  apply all_first kids38_18 smallSearch38 2 (by decide +kernel)
-  iterate 14 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_18 : (root38_18).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_18) (by decide +kernel) children38_18
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_19 : kids38_19.all smallSearch38 = true := by
-  apply all_first kids38_19 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_19 : (root38_19).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_19) (by decide +kernel) children38_19
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_20 : kids38_20.all smallSearch38 = true := by
-  apply all_first kids38_20 smallSearch38 2 (by decide +kernel)
-  iterate 18 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_20 : (root38_20).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_20) (by decide +kernel) children38_20
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_21 : kids38_21.all smallSearch38 = true := by
-  apply all_first kids38_21 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_21 : (root38_21).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_21) (by decide +kernel) children38_21
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_22 : kids38_22.all smallSearch38 = true := by
-  apply all_first kids38_22 smallSearch38 2 (by decide +kernel)
-  iterate 16 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_22 : (root38_22).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_22) (by decide +kernel) children38_22
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_23 : kids38_23.all smallSearch38 = true := by
-  apply all_first kids38_23 smallSearch38 2 (by decide +kernel)
-  iterate 14 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_23 : (root38_23).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_23) (by decide +kernel) children38_23
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_24 : kids38_24.all smallSearch38 = true := by
-  apply all_first kids38_24 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_24 : (root38_24).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_24) (by decide +kernel) children38_24
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_25 : kids38_25.all smallSearch38 = true := by
-  apply all_first kids38_25 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_25 : (root38_25).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_25) (by decide +kernel) children38_25
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_26 : kids38_26.all smallSearch38 = true := by
-  apply all_first kids38_26 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_26 : (root38_26).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_26) (by decide +kernel) children38_26
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_27 : kids38_27.all smallSearch38 = true := by
-  apply all_first kids38_27 smallSearch38 2 (by decide +kernel)
-  iterate 22 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_27 : (root38_27).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_27) (by decide +kernel) children38_27
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_28 : kids38_28.all smallSearch38 = true := by
-  apply all_first kids38_28 smallSearch38 2 (by decide +kernel)
-  iterate 18 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_28 : (root38_28).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_28) (by decide +kernel) children38_28
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children38_29 : kids38_29.all smallSearch38 = true := by
-  apply all_first kids38_29 smallSearch38 2 (by decide +kernel)
-  iterate 36 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part38_29 : (root38_29).all search38 = true :=
-  expand_refute 33554400 23776736 9777664 0x7ffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 7 (root38_29) (by decide +kernel) children38_29
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma rest38 : (states38.drop 29).all search38 = true := by
-  have hlen : (states38.drop 29).length ≤ 1 := by decide +kernel
-  simpa only [root38_29, List.take_of_length_le hlen] using part38_29
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma closed38 : states38.all search38 = true := by
-  apply all_first states38 search38 1 part38_0
-  apply all_next states38 search38 1 1 part38_1
-  apply all_next states38 search38 2 1 part38_2
-  apply all_next states38 search38 3 1 part38_3
-  apply all_next states38 search38 4 1 part38_4
-  apply all_next states38 search38 5 1 part38_5
-  apply all_next states38 search38 6 1 part38_6
-  apply all_next states38 search38 7 1 part38_7
-  apply all_next states38 search38 8 1 part38_8
-  apply all_next states38 search38 9 1 part38_9
-  apply all_next states38 search38 10 1 part38_10
-  apply all_next states38 search38 11 1 part38_11
-  apply all_next states38 search38 12 1 part38_12
-  apply all_next states38 search38 13 1 part38_13
-  apply all_next states38 search38 14 1 part38_14
-  apply all_next states38 search38 15 1 part38_15
-  apply all_next states38 search38 16 1 part38_16
-  apply all_next states38 search38 17 1 part38_17
-  apply all_next states38 search38 18 1 part38_18
-  apply all_next states38 search38 19 1 part38_19
-  apply all_next states38 search38 20 1 part38_20
-  apply all_next states38 search38 21 1 part38_21
-  apply all_next states38 search38 22 1 part38_22
-  apply all_next states38 search38 23 1 part38_23
-  apply all_next states38 search38 24 1 part38_24
-  apply all_next states38 search38 25 1 part38_25
-  apply all_next states38 search38 26 1 part38_26
-  apply all_next states38 search38 27 1 part38_27
-  apply all_next states38 search38 28 1 part38_28
-  exact rest38
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma lower38 : SubRefute 33554400 10 := prove_submat metadata38 (ball_cons lower8 (ball_cons lower15 (ball_cons lower20 (ball_cons lower29 (ball_cons lower30 (ball_cons lower31 (ball_cons lower32 (ball_cons lower33 (ball_cons lower1 (ball_cons lower10 (ball_cons lower17 (ball_cons lower3 (ball_cons lower12 (ball_cons lower18 (ball_cons lower6 (ball_cons lower13 (ball_cons lower19 (ball_cons lower22 (ball_cons lower16 (ball_cons lower0 (ball_cons lower9 (ball_cons lower11 (ball_cons lower2 (ball_cons lower14 (ball_cons lower4 (ball_cons lower5 (ball_cons lower7 (ball_cons lower21 (ball_cons lower34 (ball_cons lower23 (ball_cons lower24 (ball_cons lower35 (ball_cons lower25 (ball_cons lower36 (ball_cons lower37 (ball_cons lower26 ball_nil)))))))))))))))))))))))))))))))))))) closed38
 def iw39 : List W := [
   ⟨0x1a, 0x1f, 0x18c63, 0x1c, 0x18c7c, 0x0, 0x0, 0x0⟩,
   ⟨0x340, 0x7fe0, 0x21084, 0x6f60, 0x26f64, 0x0, 0x0, 0x0⟩,
@@ -6211,6 +7525,656 @@ set_option maxRecDepth 120000 in
 set_option maxHeartbeats 0 in
 lemma lower125 : SubRefute 32471070 7 :=
   renamed_lower (p := rename125) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower107
+def rename51 : List (ℕ × ℕ) := [(0,10), (1,11), (2,12), (3,13), (4,14)]
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma lower51 : SubRefute 11895147 5 :=
+  renamed_lower (p := rename51) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower24
+def rename123 : List (ℕ × ℕ) := [(0,1), (2,4), (5,6), (7,9), (10,11), (12,14), (15,21), (16,20), (17,24), (18,23), (19,22)]
+set_option maxRecDepth 120000 in
+set_option maxHeartbeats 0 in
+lemma lower123 : SubRefute 28114970 4 :=
+  renamed_lower (p := rename123) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower104
+namespace Pin137Case0
+def bank : List ℕ := [992,31744,1015808,32505856,1082401,2164802,4329604,8659208]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : rawRefute bank 589842 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : rawRefute bank 852826 6 := by
+  apply check_bank [(589842,4)] [] (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower2 : rawRefute bank 608832 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower3 : rawRefute bank 879424 6 := by
+  apply check_bank [(608832,5)] [] (by decide +kernel)
+  exact (ball_cons lower2 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower4 : rawRefute bank 676480 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower5 : rawRefute bank 947072 6 := by
+  apply check_bank [(676480,5)] [] (by decide +kernel)
+  exact (ball_cons lower4 ball_nil)
+def iw6 : List W := [
+  ⟨0x3c0,0x7fff,0x42108421,0x7bde,0x4210fbde,0x0,0x0,0x0⟩,
+  ⟨0x7800,0x1ff8000,0x18c6318c6,0x19c8000,0x18d9c98c6,0x0,0x0,0x0⟩,
+  ⟨0xf0000,0x7fe000000,0x6318c6318,0x1ce000000,0x1cf8c6318,0x0,0x0,0x0⟩,
+  ⟨0x10840,0xf801f,0x210842108,0xb8017,0x2108ba117,0x40,0x0,0x40⟩,
+  ⟨0x21080,0x3e0003e0,0x84210842,0x3a0003a0,0xba210ba2,0x1,0x0,0x1⟩,
+  ⟨0x42100,0x7c00,0x5294a5294,0x2c00,0x5294a2e94,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower6 : rawRefute bank 1014720 8 := by
+  apply check_bank [(879424,7),(947072,7)] iw6 (by decide +kernel)
+  exact (ball_cons lower3 (ball_cons lower5 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower7 : rawRefute bank 721622 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower57
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower8 : rawRefute bank 743446 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower73
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower9 : rawRefute bank 608274 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw10 : List W := [
+  ⟨0x2c0,0x7fe0,0x108421084,0x6f60,0x108426f64,0x41001,0x0,0x41001⟩,
+  ⟨0x5800,0x1ff8000,0x210842108,0x17b8000,0x2117ba108,0x41,0x0,0x41⟩,
+  ⟨0xb0000,0x7fe000000,0x421084210,0x3de000000,0x3df084210,0x0,0x0,0x0⟩,
+  ⟨0x10842,0xf83ff,0x421084210,0x781ef,0x42107c1ef,0x0,0x0,0x0⟩,
+  ⟨0x21084,0x3e007c00,0x25294a529,0x2c005800,0x26c94d929,0x40001,0x0,0x40001⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower10 : rawRefute bank 744150 7 := by
+  apply check_bank [(589842,4),(721622,6),(743446,6),(608274,5)] iw10 (by decide +kernel)
+  exact (ball_cons lower0 (ball_cons lower7 (ball_cons lower8 (ball_cons lower9 ball_nil))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower11 : rawRefute bank 879450 7 := by
+  apply check_bank [(852826,7)] [] (by decide +kernel)
+  exact (ball_cons lower1 ball_nil)
+def iw12 : List W := [
+  ⟨0x380,0x3fff,0x81020408,0x3bf7,0x81023bf7,0x0,0x0,0x0⟩,
+  ⟨0x7000,0x1fc000,0x3060c1830,0x13c000,0x30613d830,0x0,0x0,0x0⟩,
+  ⟨0xe0000,0x7ffe00000,0x408102040,0x3f7e00000,0x3f7f02040,0x0,0x0,0x0⟩,
+  ⟨0x21084,0xfe0007f,0x112244891,0xdc0006e,0x11dc448ee,0x0,0x0,0x0⟩,
+  ⟨0x42108,0x3f80,0x62c58b162,0xe80,0x62c588ee2,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower12 : rawRefute bank 947100 7 := by
+  apply check_bank [(947072,7)] iw12 (by decide +kernel)
+  exact (ball_cons lower5 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower13 : rawRefute bank 984030 7 := by
+  apply check_bank [(852826,7)] [] (by decide +kernel)
+  exact (ball_cons lower1 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower14 : rawRefute bank 1013790 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower117
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower15 : rawRefute bank 878618 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower16 : rawRefute bank 851994 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower17 : rawRefute bank 31680 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower18 : rawRefute bank 984000 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower19 : rawRefute bank 744128 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower16
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower20 : rawRefute bank 31710 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower21 : rawRefute bank 23232 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower22 : rawRefute bank 27456 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower23 : rawRefute bank 29568 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower24 : rawRefute bank 196806 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower25 : rawRefute bank 721600 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower26 : rawRefute bank 852800 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower27 : rawRefute bank 918400 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower28 : rawRefute bank 608850 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower29 : rawRefute bank 676500 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower30 : rawRefute bank 811800 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower31 : rawRefute bank 983070 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower32 : rawRefute bank 23254 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower33 : rawRefute bank 27482 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower34 : rawRefute bank 29596 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower35 : rawRefute bank 918428 4 := from_global PEqualNP.Outside.V_meta_124000__k12.lower113
+def iw36 : List W := [
+  ⟨0x3c0,0xffffff00,0x808080808080808,0xf7f7f700,0x8080808f7f7f708,0x40000000000000000000000001041041001000000000000,0x0,0x40000000000000000000000001041041001000000000000⟩,
+  ⟨0x7800,0xffff00000000,0x3030303030303030,0xcfcf00000000,0x3030cfcf30303030,0x40000040000041040001000000001001040000040000040000001,0x0,0x40000040000041040001000000001001040000040000040000001⟩,
+  ⟨0xf0000,0xffff000000000000,0xc0c0c0c0c0c0c0c0,0x3f3f000000000000,0x3f3fc0c0c0c0c0c0,0x1041000000000000000041041000040000000000000000000000,0x0,0x1041000000000000000041041000040000000000000000000000⟩,
+  ⟨0x10842,0xff0000ffff,0x4040404040404040,0xbf0000bfbf,0x404040bf4040bfbf,0x41000001040040001000040000000000000000000040001000000,0x0,0x41000001040040001000040000000000000000000040001000000⟩,
+  ⟨0x21084,0xff000000ff0000,0x1111111111111111,0xee000000ee0000,0x11ee111111ee1111,0x40001001001000040001000000001041040000001000040001,0x0,0x40001001001000040001000000001041040000001000040001⟩,
+  ⟨0x42108,0xff000000,0xa2a2a2a2a2a2a2a2,0x5d000000,0xa2a2a2a25da2a2a2,0x1000041000041041000040040001001001040000000001000,0x0,0x1000041000041041000040040001001001040000000001000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower36 : rawRefute bank 1014750 9 := by
+  apply check_bank [(852826,7),(1014720,9),(744150,8),(879450,8),(947100,8),(984030,8),(879424,7),(947072,7),(1013790,7),(721622,6),(743446,6),(878618,6),(608274,5),(851994,5),(589842,4),(31680,6),(984000,6),(744128,6),(31710,6),(23232,5),(27456,5),(29568,5),(196806,5),(608832,5),(676480,5),(721600,5),(852800,5),(918400,5),(608850,5),(676500,5),(811800,5),(983070,5),(23254,5),(27482,5),(29596,5),(918428,5)] iw36 (by decide +kernel)
+  exact (ball_cons lower1 (ball_cons lower6 (ball_cons lower10 (ball_cons lower11 (ball_cons lower12 (ball_cons lower13 (ball_cons lower3 (ball_cons lower5 (ball_cons lower14 (ball_cons lower7 (ball_cons lower8 (ball_cons lower15 (ball_cons lower9 (ball_cons lower16 (ball_cons lower0 (ball_cons lower17 (ball_cons lower18 (ball_cons lower19 (ball_cons lower20 (ball_cons lower21 (ball_cons lower22 (ball_cons lower23 (ball_cons lower24 (ball_cons lower2 (ball_cons lower4 (ball_cons lower25 (ball_cons lower26 (ball_cons lower27 (ball_cons lower28 (ball_cons lower29 (ball_cons lower30 (ball_cons lower31 (ball_cons lower32 (ball_cons lower33 (ball_cons lower34 (ball_cons lower35 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma excludes : excludesLive 33554431 23776739 11 bank :=
+  excludesLive_of_raw (U := 1014750) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower36
+end Pin137Case0
+namespace Pin137Case1
+def bank : List ℕ := [992,31744,1015808,32505856,1082401,2164802,4329604,17318416]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : rawRefute bank 589842 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw1 : List W := [
+  ⟨0xd8000,0xfff000,0x30c30c30c,0xcf3000,0x30ccf330c,0x0,0x0,0x0⟩,
+  ⟨0x1b00000,0xfff000000,0xc30c30c30,0x3cf000000,0x3cfc30c30,0x1,0x0,0x1⟩,
+  ⟨0x108001,0x3f03f,0x410410410,0x2f02f,0x41042f42f,0x1,0x0,0x1⟩,
+  ⟨0x210002,0x3f000fc0,0x104104104,0x3b000ec0,0x13b104ec4,0x0,0x0,0x0⟩,
+  ⟨0x1080010,0xfc0fc0000,0x82082082,0xf40f40000,0xf42f42082,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : rawRefute bank 29196315 7 := by
+  apply check_bank [(589842,4)] iw1 (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower2 : rawRefute bank 27034400 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower5
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower3 : rawRefute bank 28115776 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower7
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower4 : rawRefute bank 820000 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower5 : rawRefute bank 27263808 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower6 : rawRefute bank 787200 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower7 : rawRefute bank 25166592 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw8 : List W := [
+  ⟨0x360,0x7fff,0x42108421,0x7bde,0x4210fbde,0x0,0x0,0x0⟩,
+  ⟨0xd8000,0x1ff8000,0x18c6318c6,0x19c8000,0x18d9c98c6,0x40040000,0x0,0x40040000⟩,
+  ⟨0x1b00000,0x7fe000000,0x6318c6318,0x1ce000000,0x1cf8c6318,0x1001000,0x0,0x1001000⟩,
+  ⟨0x108020,0xf801f,0x210842108,0xb8017,0x2108ba117,0x41040040,0x0,0x41040040⟩,
+  ⟨0x210040,0x3e0003e0,0x84210842,0x3a0003a0,0xba210ba2,0x41001001,0x0,0x41001001⟩,
+  ⟨0x1080200,0x7c1f00000,0x42108421,0x781e00000,0x783e08421,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower8 : rawRefute bank 29197152 7 := by
+  apply check_bank [(27034400,6),(28115776,6),(820000,5),(27263808,5),(787200,4),(25166592,4)] iw8 (by decide +kernel)
+  exact (ball_cons lower2 (ball_cons lower3 (ball_cons lower4 (ball_cons lower5 (ball_cons lower6 (ball_cons lower7 ball_nil))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower9 : rawRefute bank 885627 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower40
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower10 : rawRefute bank 27034425 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower45
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower11 : rawRefute bank 28115802 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower46
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower12 : rawRefute bank 28312443 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower42
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower13 : rawRefute bank 852826 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower39
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower14 : rawRefute bank 26215225 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower41
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower15 : rawRefute bank 20545555 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower43
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower16 : rawRefute bank 11895147 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower51
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower17 : rawRefute bank 622611 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower18 : rawRefute bank 18382865 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower19 : rawRefute bank 19464210 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower20 : rawRefute bank 19922963 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower21 : rawRefute bank 884763 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower22 : rawRefute bank 25953048 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower23 : rawRefute bank 28311579 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower24 : rawRefute bank 820025 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower25 : rawRefute bank 11894795 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower26 : rawRefute bank 27033625 4 := from_global PEqualNP.Outside.V_meta_124000__k12.lower105
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower27 : rawRefute bank 27263834 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower28 : rawRefute bank 28114970 4 := from_global PEqualNP.Outside.V_meta_124000__k12.lower123
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower29 : rawRefute bank 17825809 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower30 : rawRefute bank 787224 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower31 : rawRefute bank 851994 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower32 : rawRefute bank 25166616 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower33 : rawRefute bank 26214425 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower34 : rawRefute bank 20546144 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower4
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower35 : rawRefute bank 20546163 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower95
+def iw36 : List W := [
+  ⟨0x360,0x7ffffc000,0x408102040810204,0x7bf7ec000,0x4081027bf7ec204,0x40040001001040041001001001041001000001000000000001,0x0,0x40040001001040041001001001041001000001000000000001⟩,
+  ⟨0xd8000,0x1fff800000000,0x183060c183060c18,0x19f3800000000,0x18319f3983060c18,0x41000041000001000001000041000000000000040040000000,0x0,0x41000041000001000001000041000000000000040040000000⟩,
+  ⟨0x1b00000,0x7ffe000000000000,0x60c183060c183060,0x1f3e000000000000,0x1f3f83060c183060,0x41000041000000040001000000041000000001000001000,0x0,0x41000041000000040001000000041000000001000001000⟩,
+  ⟨0x108021,0x3f8001fc07f,0x2040810204081020,0x2f80017c05f,0x204082fa0417d05f,0x1041040041041000000040040040000001000001001000000,0x0,0x1041040041041000000040040040000001000001001000000⟩,
+  ⟨0x210042,0xfe00000fe03f80,0x810204081020408,0xee00000ee03b80,0x8ee20408ee23b88,0x41001041040000040040040000001040000040040000040000,0x0,0x41001041040000040040040000001040000040040000040000⟩,
+  ⟨0x1080210,0x7f01fc0000000000,0x60c183060c18306,0x7901e40000000000,0x790de43060c18306,0x1000000000000000040000000000000000,0x0,0x1000000000000000040000000000000000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower36 : rawRefute bank 29197179 9 := by
+  apply check_bank [(29196315,8),(29197152,8),(885627,7),(27034425,7),(28115802,7),(28312443,7),(852826,6),(26215225,6),(20545555,6),(27034400,6),(28115776,6),(11895147,6),(622611,5),(820000,5),(18382865,5),(19464210,5),(19922963,5),(27263808,5),(884763,5),(25953048,5),(28311579,5),(820025,5),(11894795,5),(27033625,5),(27263834,5),(28114970,5),(589842,4),(787200,4),(17825809,4),(25166592,4),(787224,4),(851994,4),(25166616,4),(26214425,4),(20546144,6),(20546163,6)] iw36 (by decide +kernel)
+  exact (ball_cons lower1 (ball_cons lower8 (ball_cons lower9 (ball_cons lower10 (ball_cons lower11 (ball_cons lower12 (ball_cons lower13 (ball_cons lower14 (ball_cons lower15 (ball_cons lower2 (ball_cons lower3 (ball_cons lower16 (ball_cons lower17 (ball_cons lower4 (ball_cons lower18 (ball_cons lower19 (ball_cons lower20 (ball_cons lower5 (ball_cons lower21 (ball_cons lower22 (ball_cons lower23 (ball_cons lower24 (ball_cons lower25 (ball_cons lower26 (ball_cons lower27 (ball_cons lower28 (ball_cons lower0 (ball_cons lower6 (ball_cons lower29 (ball_cons lower7 (ball_cons lower30 (ball_cons lower31 (ball_cons lower32 (ball_cons lower33 (ball_cons lower34 (ball_cons lower35 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma excludes : excludesLive 33554431 23776739 11 bank :=
+  excludesLive_of_raw (U := 29197179) (B := 9) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower36
+end Pin137Case1
+namespace Pin137Case2
+def bank : List ℕ := [992,31744,1015808,32505856,1082401,2164802,8659208,17318416]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : rawRefute bank 196614 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : rawRefute bank 721622 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower57
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower2 : rawRefute bank 743446 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower73
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower3 : rawRefute bank 196806 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw4 : List W := [
+  ⟨0x2c0,0x7fe0,0x108421084,0x6f60,0x108426f64,0x1001,0x0,0x1001⟩,
+  ⟨0x5800,0x1ff8000,0x210842108,0x17b8000,0x2117ba108,0x40041,0x0,0x40041⟩,
+  ⟨0xb0000,0x7fe000000,0x421084210,0x3de000000,0x3df084210,0x0,0x0,0x0⟩,
+  ⟨0x10842,0xf83ff,0x421084210,0x781ef,0x42107c1ef,0x0,0x0,0x0⟩,
+  ⟨0x84210,0x7c1f00000,0x18c6318c6,0x641900000,0x64d9318c6,0x40001,0x0,0x40001⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower4 : rawRefute bank 744150 7 := by
+  apply check_bank [(196614,4),(721622,6),(743446,6),(196806,5)] iw4 (by decide +kernel)
+  exact (ball_cons lower0 (ball_cons lower1 (ball_cons lower2 (ball_cons lower3 ball_nil))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower5 : rawRefute bank 23812822 8 := by
+  apply check_bank [(744150,8)] [] (by decide +kernel)
+  exact (ball_cons lower4 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower6 : rawRefute bank 1014750 8 := by
+  apply check_bank [(744150,8)] [] (by decide +kernel)
+  exact (ball_cons lower4 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower7 : rawRefute bank 984030 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower64
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower8 : rawRefute bank 15139278 6 := by
+  apply check_bank [(196614,4)] [] (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower9 : rawRefute bank 23790294 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower67
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower10 : rawRefute bank 6488262 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower11 : rawRefute bank 459214 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower12 : rawRefute bank 15138830 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw13 : List W := [
+  ⟨0x3c0,0xfffff80,0x810204081020408,0xefdfb80,0x81020408efdfb88,0x40000000001,0x0,0x40000000001⟩,
+  ⟨0xf0000,0x3fff0000000,0x3060c183060c1830,0x27cf0000000,0x3060c27cf60c1830,0x0,0x0,0x0⟩,
+  ⟨0x1e00000,0x7ffffc0000000000,0x4081020408102040,0x3f7efc0000000000,0x3f7efe0408102040,0x1040000041,0x0,0x1040000041⟩,
+  ⟨0x210042,0x1fc0000003fff,0x1020408102040810,0x1bc00000037ef,0x1021bc81020437ef,0x0,0x0,0x0⟩,
+  ⟨0x840108,0xfe00000,0x62c58b162c58b162,0x3a00000,0x62c58b1623b8b162,0x1001040001,0x0,0x1001040001⟩,
+  ⟨0x1080210,0x7f0003f800000000,0xc183060c183060c,0x7300039800000000,0x73183398c183060c,0x40041001001,0x0,0x40041001001⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower13 : rawRefute bank 32441310 8 := by
+  apply check_bank [(196614,4),(984030,7),(15139278,7),(23790294,7),(6488262,6),(459214,6),(721622,6),(15138830,6)] iw13 (by decide +kernel)
+  exact (ball_cons lower0 (ball_cons lower7 (ball_cons lower8 (ball_cons lower9 (ball_cons lower10 (ball_cons lower11 (ball_cons lower1 (ball_cons lower12 ball_nil))))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower14 : rawRefute bank 32472000 8 := from_global PEqualNP.Outside.V_meta_124000__k12.lower20
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower15 : rawRefute bank 947100 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower98
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower16 : rawRefute bank 30307228 7 := by
+  apply check_bank [(947100,7)] [] (by decide +kernel)
+  exact (ball_cons lower15 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower17 : rawRefute bank 31488990 7 := from_global PEqualNP.Outside.V_meta_124000__k12.lower120
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower18 : rawRefute bank 32471070 7 := from_global PEqualNP.Outside.V_meta_124000__k12.lower125
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower19 : rawRefute bank 1013790 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower117
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower20 : rawRefute bank 23812118 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower85
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower21 : rawRefute bank 29389724 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower109
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower22 : rawRefute bank 458766 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower23 : rawRefute bank 6488070 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower24 : rawRefute bank 852826 5 := from_global PEqualNP.Outside.V_meta_124000__k12.lower39
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower25 : rawRefute bank 28142426 7 := by
+  apply check_bank [(852826,6)] [] (by decide +kernel)
+  exact (ball_cons lower24 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower26 : rawRefute bank 879450 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower126
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower27 : rawRefute bank 1014720 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower17
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower28 : rawRefute bank 202944 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower29 : rawRefute bank 6494208 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower30 : rawRefute bank 15153600 6 := by
+  apply check_bank [(202944,5),(6494208,5)] [] (by decide +kernel)
+  exact (ball_cons lower28 (ball_cons lower29 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower31 : rawRefute bank 23812800 6 := by
+  apply check_bank [(202944,5),(6494208,5)] [] (by decide +kernel)
+  exact (ball_cons lower28 (ball_cons lower29 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower32 : rawRefute bank 28115802 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower46
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower33 : rawRefute bank 676480 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower34 : rawRefute bank 20992640 4 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower35 : rawRefute bank 30307200 6 := by
+  apply check_bank [(676480,5),(20992640,5)] [] (by decide +kernel)
+  exact (ball_cons lower33 (ball_cons lower34 ball_nil))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower36 : rawRefute bank 31488960 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower18
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower37 : rawRefute bank 32441280 6 := from_global PEqualNP.Outside.V_meta_124000__k12.lower19
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower38 : rawRefute bank 32471040 6 := by
+  apply check_bank [(6494208,5)] [] (by decide +kernel)
+  exact (ball_cons lower29 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower39 : rawRefute bank 15153614 6 := by
+  apply check_bank [(196614,4)] [] (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower40 : rawRefute bank 1013760 5 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw41 : List W := [
+  ⟨0x3c0,0xffffffe00,0x201008040201008040201008,0xfbfdfee00,0x201008040201008fbfdfee08,0x40040000000000000041040041000000040001000040000000000,0x0,0x40040000000000000041040041000000040001000040000000000⟩,
+  ⟨0x7800,0x3ffff000000000,0xc06030180c06030180c06030,0x39fcf000000000,0xc06030180c39fcf180c06030,0x1000040000000041041040041040001040040000000040000,0x0,0x1000040000000041041040041040001040040000000040000⟩,
+  ⟨0xf0000,0xffffc0000000000000,0x30180c06030180c06030180c0,0x9fcfc0000000000000,0x30180c09fcfd80c06030180c0,0x40000000000000000000000001000000000001000000000,0x0,0x40000000000000000000000001000000000001000000000⟩,
+  ⟨0x1e00000,0x7ffffff000000000000000000,0x4020100804020100804020100,0x3fdfeff000000000000000000,0x3fdfeff804020100804020100,0x40000000000001040040041001041000000001041000000001001,0x0,0x40000000000001040040041001041000000001041000000001001⟩,
+  ⟨0x210842,0x1ff0000001ff00003ffff,0x1008040201008040201008040,0x1bf0000001bf000037fbf,0x10081bf2010081bf201037fbf,0x1000000000000000000000001000000001000040000000,0x0,0x1000000000000000000000001000000001000040000000⟩,
+  ⟨0x842108,0xff8000000,0x68b45a2d168b45a2d168b45a2,0x2e8000000,0x68b45a2d168b45a22ee8b45a2,0x1000000041001001040040041000000000000000041,0x0,0x1000000041001001040040041000000000000000041⟩,
+  ⟨0x1084210,0x7fc0000ff803fe00000000000,0x30180c06030180c06030180c,0x7cc0000f9803e600000000000,0x7cc180cf9833e60c06030180c,0x1000000000040000041041040001040000040000000000000000,0x0,0x1000000000040000041041040001040000040000000000000000⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower41 : rawRefute bank 32472030 10 := by
+  apply check_bank [(744150,8),(23812822,9),(1014750,9),(32441310,9),(32472000,9),(30307228,8),(31488990,8),(32471070,8),(947100,7),(984030,7),(1013790,7),(15139278,7),(23790294,7),(23812118,7),(29389724,7),(6488262,6),(459214,6),(721622,6),(743446,6),(15138830,6),(196806,5),(458766,5),(6488070,5),(196614,4),(28142426,8),(879450,7),(1014720,7),(15153600,7),(23812800,7),(28115802,7),(30307200,7),(31488960,7),(32441280,7),(32471040,7),(15153614,7),(1013760,6)] iw41 (by decide +kernel)
+  exact (ball_cons lower4 (ball_cons lower5 (ball_cons lower6 (ball_cons lower13 (ball_cons lower14 (ball_cons lower16 (ball_cons lower17 (ball_cons lower18 (ball_cons lower15 (ball_cons lower7 (ball_cons lower19 (ball_cons lower8 (ball_cons lower9 (ball_cons lower20 (ball_cons lower21 (ball_cons lower10 (ball_cons lower11 (ball_cons lower1 (ball_cons lower2 (ball_cons lower12 (ball_cons lower3 (ball_cons lower22 (ball_cons lower23 (ball_cons lower0 (ball_cons lower25 (ball_cons lower26 (ball_cons lower27 (ball_cons lower30 (ball_cons lower31 (ball_cons lower32 (ball_cons lower35 (ball_cons lower36 (ball_cons lower37 (ball_cons lower38 (ball_cons lower39 (ball_cons lower40 ball_nil))))))))))))))))))))))))))))))))))))
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma excludes : excludesLive 33554431 23776739 11 bank :=
+  excludesLive_of_raw (U := 32472030) (B := 10) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower41
+end Pin137Case2
+namespace Pin137Case3
+def bank : List ℕ := [992,31744,1015808,32505856,1082401,4329604,8659208,17318416]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : rawRefute bank 196614 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw1 : List W := [
+  ⟨0x38000,0xfc0,0x12492,0xb40,0x12b52,0x0,0x0,0x0⟩,
+  ⟨0x700000,0x3f000,0x24924,0x1b000,0x1b924,0x1,0x0,0x1⟩,
+  ⟨0x108001,0x1c7,0x24924,0xc3,0x248e3,0x1,0x0,0x1⟩,
+  ⟨0x420004,0x38e00,0x9249,0x30c00,0x31c49,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : rawRefute bank 7569415 7 := by
+  apply check_bank [(196614,4)] iw1 (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma excludes : excludesLive 33554431 23776739 11 bank :=
+  excludesLive_of_raw (U := 7569415) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
+end Pin137Case3
+namespace Pin137Case4
+def bank : List ℕ := [992,31744,1015808,32505856,2164802,4329604,8659208,17318416]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower0 : rawRefute bank 5242885 3 := by
+  apply check_bank [] [] (by decide +kernel)
+  exact ball_nil
+def iw1 : List W := [
+  ⟨0x38000,0xfc0,0x12492,0xb40,0x12b52,0x1,0x0,0x1⟩,
+  ⟨0x700000,0x3f000,0x24924,0x1b000,0x1b924,0x0,0x0,0x0⟩,
+  ⟨0x210002,0x7038,0x12492,0x5028,0x154aa,0x1,0x0,0x1⟩,
+  ⟨0x420004,0x38e00,0x9249,0x30c00,0x31c49,0x0,0x0,0x0⟩]
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma lower1 : rawRefute bank 7569415 7 := by
+  apply check_bank [(5242885,4)] iw1 (by decide +kernel)
+  exact (ball_cons lower0 ball_nil)
+set_option maxRecDepth 180000 in
+set_option maxHeartbeats 0 in
+lemma excludes : excludesLive 33554431 23776739 11 bank :=
+  excludesLive_of_raw (U := 7569415) (B := 7) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) lower1
+end Pin137Case4
 def iw137 : List W := [
   ⟨0x1f, 0xfffff, 0x701c0701c0701c0701c0701c0701c0701c07, 0xfe3f8, 0x701c0701c0701c0701c0701c0701c07fe3f8, 0x1041000000000000000000001, 0x0, 0x1041000000000000000000001⟩,
   ⟨0x3e0, 0xffffffffff00000, 0x802008020080200802008020080200802008, 0xfdff7fdff700000, 0x802008020080200802008fdff7fdff702008, 0x41040000000000000000000000041000040000000000000, 0x0, 0x41040000000000000000000000041000040000000000000⟩,
@@ -6227,97 +8191,61 @@ abbrev states137 : List St := (iw137.sublists.filter (okRoot 0x3ffffffffffffffff
 set_option maxRecDepth 120000 in
 set_option maxHeartbeats 0 in
 lemma metadata137 : checkNode 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 0x9249248e38e38e38e38e38e38e38e28a28e38e38a28a2861861860 11 [(33554400,11), (33522687,10), (24895223,10), (29224827,10), (31389629,10), (32472030,10), (29197179,9), (1048575,9), (32538623,9), (33553439,9), (1016831,8), (32506879,8), (1047583,8), (32537631,8), (29224800,9), (31389600,9), (32472000,9), (777975,8), (913275,8), (980925,8), (1014750,8), (24141559,8), (28340091,8), (30439357,8), (31488990,8), (16220655,8), (24871671,8), (31359933,8), (32441310,8), (24894487,8), (31388701,8), (32471070,8), (754423,7), (885627,7), (984030,7), (24118007,7)] iw137 = true := by decide +kernel
-def root137_0 : List St := (states137.drop 0).take 1
-def kids137_0 := (root137_0).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
-def root137_1 : List St := (states137.drop 1).take 1
-def kids137_1 := (root137_1).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
-def root137_2 : List St := (states137.drop 2).take 1
-def kids137_2 := (root137_2).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
-def root137_3 : List St := (states137.drop 3).take 1
-def kids137_3 := (root137_3).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
-def root137_4 : List St := (states137.drop 4).take 1
-def kids137_4 := (root137_4).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
 def root137_5 : List St := (states137.drop 5).take 1
 def kids137_5 := (root137_5).flatMap (kidsL 33554431 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10)
 abbrev smallSearch137 (s : St) := !noptF 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 10 s.ls s.pz s.ws
-
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children137_0 : kids137_0.all smallSearch137 = true := by
-  apply all_first kids137_0 smallSearch137 2 (by decide +kernel)
-  iterate 9 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part137_0 : (root137_0).all search137 = true :=
-  expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_0) (by decide +kernel) children137_0
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children137_1 : kids137_1.all smallSearch137 = true := by
-  apply all_first kids137_1 smallSearch137 2 (by decide +kernel)
-  iterate 13 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part137_1 : (root137_1).all search137 = true :=
-  expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_1) (by decide +kernel) children137_1
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children137_2 : kids137_2.all smallSearch137 = true := by
-  apply all_first kids137_2 smallSearch137 2 (by decide +kernel)
-  iterate 15 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part137_2 : (root137_2).all search137 = true :=
-  expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_2) (by decide +kernel) children137_2
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children137_3 : kids137_3.all smallSearch137 = true := by
-  apply all_first kids137_3 smallSearch137 2 (by decide +kernel)
-  iterate 13 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part137_3 : (root137_3).all search137 = true :=
-  expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_3) (by decide +kernel) children137_3
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma children137_4 : kids137_4.all smallSearch137 = true := by
-  apply all_first kids137_4 smallSearch137 2 (by decide +kernel)
-  iterate 13 apply nextChunk 2 (by decide +kernel)
-  exact (by decide +kernel)
-set_option maxRecDepth 180000 in
-set_option maxHeartbeats 0 in
-lemma part137_4 : (root137_4).all search137 = true :=
-  expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_4) (by decide +kernel) children137_4
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma children137_5 : kids137_5.all smallSearch137 = true := by
   apply all_first kids137_5 smallSearch137 2 (by decide +kernel)
-  iterate 21 apply nextChunk 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 2 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 4 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 6 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 8 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 10 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 12 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 14 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 16 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 18 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 20 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 22 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 24 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 26 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 28 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 30 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 32 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 34 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 36 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 38 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 40 2 (by decide +kernel)
+  apply all_next kids137_5 smallSearch137 42 2 (by decide +kernel)
   exact (by decide +kernel)
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
 lemma part137_5 : (root137_5).all search137 = true :=
   expand_refute 33554431 23776739 9777692 0x3fffffffffffffffffffffffffffffffffffff 0x820820820820820820820820820820820820820820820820820820 8 (root137_5) (by decide +kernel) children137_5
+
+def rootPins := [Pin137Case0.bank, Pin137Case1.bank, Pin137Case2.bank, Pin137Case3.bank, Pin137Case4.bank]
+def coveredRoot (xs : List ℕ) := rootPins.contains xs
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma rest137 : (states137.drop 5).all search137 = true := by
-  have hlen : (states137.drop 5).length ≤ 1 := by decide +kernel
-  simpa only [root137_5, List.take_of_length_le hlen] using part137_5
+lemma root_sound : ∀ xs, coveredRoot xs = true → excludesLive 33554431 23776739 11 xs := by
+  intro xs h
+  have hm := List.contains_iff_mem.mp h
+  change xs ∈ rootPins at hm
+  simp only [rootPins,List.mem_cons,List.not_mem_nil,or_false] at hm
+  rcases hm with e|e|e|e|e
+  · subst xs; exact Pin137Case0.excludes
+  · subst xs; exact Pin137Case1.excludes
+  · subst xs; exact Pin137Case2.excludes
+  · subst xs; exact Pin137Case3.excludes
+  · subst xs; exact Pin137Case4.excludes
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma closed137 : states137.all search137 = true := by
-  apply all_first states137 search137 1 part137_0
-  apply all_next states137 search137 1 1 part137_1
-  apply all_next states137 search137 2 1 part137_2
-  apply all_next states137 search137 3 1 part137_3
-  apply all_next states137 search137 4 1 part137_4
-  exact rest137
+lemma single_root : (states137.filter (fun s => !(coveredRoot (s.ws.map W.tt)))) = root137_5 := by rfl
 set_option maxRecDepth 180000 in
 set_option maxHeartbeats 0 in
-lemma lower137 : SubRefute 33554431 11 := prove_submat metadata137 (ball_cons lower38 (ball_cons lower72 (ball_cons lower96 (ball_cons lower97 (ball_cons lower116 (ball_cons lower129 (ball_cons lower47 (ball_cons lower130 (ball_cons lower131 (ball_cons lower132 (ball_cons lower68 (ball_cons lower69 (ball_cons lower133 (ball_cons lower134 (ball_cons lower8 (ball_cons lower15 (ball_cons lower20 (ball_cons lower75 (ball_cons lower135 (ball_cons lower100 (ball_cons lower118 (ball_cons lower78 (ball_cons lower136 (ball_cons lower102 (ball_cons lower120 (ball_cons lower56 (ball_cons lower61 (ball_cons lower63 (ball_cons lower65 (ball_cons lower79 (ball_cons lower107 (ball_cons lower125 (ball_cons lower58 (ball_cons lower40 (ball_cons lower64 (ball_cons lower60 ball_nil)))))))))))))))))))))))))))))))))))) closed137
+lemma lower137 : SubRefute 33554431 11 := prove_mixed (pin:=coveredRoot) metadata137 (ball_cons lower38 (ball_cons lower72 (ball_cons lower96 (ball_cons lower97 (ball_cons lower116 (ball_cons lower129 (ball_cons lower47 (ball_cons lower130 (ball_cons lower131 (ball_cons lower132 (ball_cons lower68 (ball_cons lower69 (ball_cons lower133 (ball_cons lower134 (ball_cons lower8 (ball_cons lower15 (ball_cons lower20 (ball_cons lower75 (ball_cons lower135 (ball_cons lower100 (ball_cons lower118 (ball_cons lower78 (ball_cons lower136 (ball_cons lower102 (ball_cons lower120 (ball_cons lower56 (ball_cons lower61 (ball_cons lower63 (ball_cons lower65 (ball_cons lower79 (ball_cons lower107 (ball_cons lower125 (ball_cons lower58 (ball_cons lower40 (ball_cons lower64 (ball_cons lower60 ball_nil)))))))))))))))))))))))))))))))))))) root_sound (by rw [single_root]; exact part137_5)
 lemma main_refute : SubRefute CELL_FULL 11 := lower137
 theorem refute_core (C : Circuit) (hF : ∀ g ∈ C.gates, okGateN g) (hs : C.size ≤ 11)
     (hrep : PEqualNP.Represents.Represents (fun (u : Fin 5) (v : Fin 5) => (23776739 : ℕ).testBit (5 * u.val + v.val)) C) : False := by
